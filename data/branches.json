@@ -1,0 +1,898 @@
+{
+  "version": "stationery-chain-v1",
+  "simulated": true,
+  "branches": [
+    {
+      "id": "B001",
+      "name": "台北信義店",
+      "region": "北區"
+    },
+    {
+      "id": "B002",
+      "name": "台北中山店",
+      "region": "北區"
+    },
+    {
+      "id": "B003",
+      "name": "新北板橋店",
+      "region": "北區"
+    },
+    {
+      "id": "B004",
+      "name": "桃園中壢店",
+      "region": "北區"
+    },
+    {
+      "id": "B005",
+      "name": "新竹東區店",
+      "region": "北區"
+    },
+    {
+      "id": "B006",
+      "name": "台中西屯店",
+      "region": "中區"
+    },
+    {
+      "id": "B007",
+      "name": "台中北區店",
+      "region": "中區"
+    },
+    {
+      "id": "B008",
+      "name": "嘉義西區店",
+      "region": "南區"
+    },
+    {
+      "id": "B009",
+      "name": "台南東區店",
+      "region": "南區"
+    },
+    {
+      "id": "B010",
+      "name": "高雄苓雅店",
+      "region": "南區"
+    }
+  ],
+  "inventory": [
+    {
+      "branch_id": "B001",
+      "product_id": "P001",
+      "stock": 0,
+      "safety_stock": 20,
+      "target_stock": 40
+    },
+    {
+      "branch_id": "B001",
+      "product_id": "P002",
+      "stock": 28,
+      "safety_stock": 30,
+      "target_stock": 80
+    },
+    {
+      "branch_id": "B001",
+      "product_id": "P003",
+      "stock": 56,
+      "safety_stock": 30,
+      "target_stock": 80
+    },
+    {
+      "branch_id": "B001",
+      "product_id": "P004",
+      "stock": 22,
+      "safety_stock": 15,
+      "target_stock": 20
+    },
+    {
+      "branch_id": "B001",
+      "product_id": "P005",
+      "stock": 45,
+      "safety_stock": 15,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B001",
+      "product_id": "P006",
+      "stock": 20,
+      "safety_stock": 5,
+      "target_stock": 10
+    },
+    {
+      "branch_id": "B001",
+      "product_id": "P007",
+      "stock": 20,
+      "safety_stock": 15,
+      "target_stock": 40
+    },
+    {
+      "branch_id": "B001",
+      "product_id": "P008",
+      "stock": 0,
+      "safety_stock": 20,
+      "target_stock": 50
+    },
+    {
+      "branch_id": "B001",
+      "product_id": "P009",
+      "stock": 10,
+      "safety_stock": 15,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B001",
+      "product_id": "P010",
+      "stock": 21,
+      "safety_stock": 10,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B001",
+      "product_id": "P011",
+      "stock": 16,
+      "safety_stock": 5,
+      "target_stock": 15
+    },
+    {
+      "branch_id": "B001",
+      "product_id": "P012",
+      "stock": 75,
+      "safety_stock": 20,
+      "target_stock": 50
+    },
+    {
+      "branch_id": "B002",
+      "product_id": "P001",
+      "stock": 44,
+      "safety_stock": 20,
+      "target_stock": 40
+    },
+    {
+      "branch_id": "B002",
+      "product_id": "P002",
+      "stock": 120,
+      "safety_stock": 30,
+      "target_stock": 80
+    },
+    {
+      "branch_id": "B002",
+      "product_id": "P003",
+      "stock": 160,
+      "safety_stock": 30,
+      "target_stock": 80
+    },
+    {
+      "branch_id": "B002",
+      "product_id": "P004",
+      "stock": 10,
+      "safety_stock": 15,
+      "target_stock": 20
+    },
+    {
+      "branch_id": "B002",
+      "product_id": "P005",
+      "stock": 0,
+      "safety_stock": 15,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B002",
+      "product_id": "P006",
+      "stock": 3,
+      "safety_stock": 5,
+      "target_stock": 10
+    },
+    {
+      "branch_id": "B002",
+      "product_id": "P007",
+      "stock": 28,
+      "safety_stock": 15,
+      "target_stock": 40
+    },
+    {
+      "branch_id": "B002",
+      "product_id": "P008",
+      "stock": 55,
+      "safety_stock": 20,
+      "target_stock": 50
+    },
+    {
+      "branch_id": "B002",
+      "product_id": "P009",
+      "stock": 45,
+      "safety_stock": 15,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B002",
+      "product_id": "P010",
+      "stock": 60,
+      "safety_stock": 10,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B002",
+      "product_id": "P011",
+      "stock": 7,
+      "safety_stock": 5,
+      "target_stock": 15
+    },
+    {
+      "branch_id": "B002",
+      "product_id": "P012",
+      "stock": 0,
+      "safety_stock": 20,
+      "target_stock": 50
+    },
+    {
+      "branch_id": "B003",
+      "product_id": "P001",
+      "stock": 20,
+      "safety_stock": 20,
+      "target_stock": 40
+    },
+    {
+      "branch_id": "B003",
+      "product_id": "P002",
+      "stock": 0,
+      "safety_stock": 30,
+      "target_stock": 80
+    },
+    {
+      "branch_id": "B003",
+      "product_id": "P003",
+      "stock": 28,
+      "safety_stock": 30,
+      "target_stock": 80
+    },
+    {
+      "branch_id": "B003",
+      "product_id": "P004",
+      "stock": 14,
+      "safety_stock": 15,
+      "target_stock": 20
+    },
+    {
+      "branch_id": "B003",
+      "product_id": "P005",
+      "stock": 33,
+      "safety_stock": 15,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B003",
+      "product_id": "P006",
+      "stock": 15,
+      "safety_stock": 5,
+      "target_stock": 10
+    },
+    {
+      "branch_id": "B003",
+      "product_id": "P007",
+      "stock": 80,
+      "safety_stock": 15,
+      "target_stock": 40
+    },
+    {
+      "branch_id": "B003",
+      "product_id": "P008",
+      "stock": 25,
+      "safety_stock": 20,
+      "target_stock": 50
+    },
+    {
+      "branch_id": "B003",
+      "product_id": "P009",
+      "stock": 0,
+      "safety_stock": 15,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B003",
+      "product_id": "P010",
+      "stock": 10,
+      "safety_stock": 10,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B003",
+      "product_id": "P011",
+      "stock": 10,
+      "safety_stock": 5,
+      "target_stock": 15
+    },
+    {
+      "branch_id": "B003",
+      "product_id": "P012",
+      "stock": 55,
+      "safety_stock": 20,
+      "target_stock": 50
+    },
+    {
+      "branch_id": "B004",
+      "product_id": "P001",
+      "stock": 28,
+      "safety_stock": 20,
+      "target_stock": 40
+    },
+    {
+      "branch_id": "B004",
+      "product_id": "P002",
+      "stock": 88,
+      "safety_stock": 30,
+      "target_stock": 80
+    },
+    {
+      "branch_id": "B004",
+      "product_id": "P003",
+      "stock": 120,
+      "safety_stock": 30,
+      "target_stock": 80
+    },
+    {
+      "branch_id": "B004",
+      "product_id": "P004",
+      "stock": 40,
+      "safety_stock": 15,
+      "target_stock": 20
+    },
+    {
+      "branch_id": "B004",
+      "product_id": "P005",
+      "stock": 15,
+      "safety_stock": 15,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B004",
+      "product_id": "P006",
+      "stock": 0,
+      "safety_stock": 5,
+      "target_stock": 10
+    },
+    {
+      "branch_id": "B004",
+      "product_id": "P007",
+      "stock": 14,
+      "safety_stock": 15,
+      "target_stock": 40
+    },
+    {
+      "branch_id": "B004",
+      "product_id": "P008",
+      "stock": 35,
+      "safety_stock": 20,
+      "target_stock": 50
+    },
+    {
+      "branch_id": "B004",
+      "product_id": "P009",
+      "stock": 33,
+      "safety_stock": 15,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B004",
+      "product_id": "P010",
+      "stock": 45,
+      "safety_stock": 10,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B004",
+      "product_id": "P011",
+      "stock": 30,
+      "safety_stock": 5,
+      "target_stock": 15
+    },
+    {
+      "branch_id": "B004",
+      "product_id": "P012",
+      "stock": 25,
+      "safety_stock": 20,
+      "target_stock": 50
+    },
+    {
+      "branch_id": "B005",
+      "product_id": "P001",
+      "stock": 80,
+      "safety_stock": 20,
+      "target_stock": 40
+    },
+    {
+      "branch_id": "B005",
+      "product_id": "P002",
+      "stock": 40,
+      "safety_stock": 30,
+      "target_stock": 80
+    },
+    {
+      "branch_id": "B005",
+      "product_id": "P003",
+      "stock": 0,
+      "safety_stock": 30,
+      "target_stock": 80
+    },
+    {
+      "branch_id": "B005",
+      "product_id": "P004",
+      "stock": 7,
+      "safety_stock": 15,
+      "target_stock": 20
+    },
+    {
+      "branch_id": "B005",
+      "product_id": "P005",
+      "stock": 21,
+      "safety_stock": 15,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B005",
+      "product_id": "P006",
+      "stock": 11,
+      "safety_stock": 5,
+      "target_stock": 10
+    },
+    {
+      "branch_id": "B005",
+      "product_id": "P007",
+      "stock": 60,
+      "safety_stock": 15,
+      "target_stock": 40
+    },
+    {
+      "branch_id": "B005",
+      "product_id": "P008",
+      "stock": 100,
+      "safety_stock": 20,
+      "target_stock": 50
+    },
+    {
+      "branch_id": "B005",
+      "product_id": "P009",
+      "stock": 15,
+      "safety_stock": 15,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B005",
+      "product_id": "P010",
+      "stock": 0,
+      "safety_stock": 10,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B005",
+      "product_id": "P011",
+      "stock": 5,
+      "safety_stock": 5,
+      "target_stock": 15
+    },
+    {
+      "branch_id": "B005",
+      "product_id": "P012",
+      "stock": 35,
+      "safety_stock": 20,
+      "target_stock": 50
+    },
+    {
+      "branch_id": "B006",
+      "product_id": "P001",
+      "stock": 14,
+      "safety_stock": 20,
+      "target_stock": 40
+    },
+    {
+      "branch_id": "B006",
+      "product_id": "P002",
+      "stock": 56,
+      "safety_stock": 30,
+      "target_stock": 80
+    },
+    {
+      "branch_id": "B006",
+      "product_id": "P003",
+      "stock": 88,
+      "safety_stock": 30,
+      "target_stock": 80
+    },
+    {
+      "branch_id": "B006",
+      "product_id": "P004",
+      "stock": 30,
+      "safety_stock": 15,
+      "target_stock": 20
+    },
+    {
+      "branch_id": "B006",
+      "product_id": "P005",
+      "stock": 60,
+      "safety_stock": 15,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B006",
+      "product_id": "P006",
+      "stock": 5,
+      "safety_stock": 5,
+      "target_stock": 10
+    },
+    {
+      "branch_id": "B006",
+      "product_id": "P007",
+      "stock": 0,
+      "safety_stock": 15,
+      "target_stock": 40
+    },
+    {
+      "branch_id": "B006",
+      "product_id": "P008",
+      "stock": 17,
+      "safety_stock": 20,
+      "target_stock": 50
+    },
+    {
+      "branch_id": "B006",
+      "product_id": "P009",
+      "stock": 21,
+      "safety_stock": 15,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B006",
+      "product_id": "P010",
+      "stock": 33,
+      "safety_stock": 10,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B006",
+      "product_id": "P011",
+      "stock": 22,
+      "safety_stock": 5,
+      "target_stock": 15
+    },
+    {
+      "branch_id": "B006",
+      "product_id": "P012",
+      "stock": 100,
+      "safety_stock": 20,
+      "target_stock": 50
+    },
+    {
+      "branch_id": "B007",
+      "product_id": "P001",
+      "stock": 60,
+      "safety_stock": 20,
+      "target_stock": 40
+    },
+    {
+      "branch_id": "B007",
+      "product_id": "P002",
+      "stock": 160,
+      "safety_stock": 30,
+      "target_stock": 80
+    },
+    {
+      "branch_id": "B007",
+      "product_id": "P003",
+      "stock": 40,
+      "safety_stock": 30,
+      "target_stock": 80
+    },
+    {
+      "branch_id": "B007",
+      "product_id": "P004",
+      "stock": 0,
+      "safety_stock": 15,
+      "target_stock": 20
+    },
+    {
+      "branch_id": "B007",
+      "product_id": "P005",
+      "stock": 10,
+      "safety_stock": 15,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B007",
+      "product_id": "P006",
+      "stock": 7,
+      "safety_stock": 5,
+      "target_stock": 10
+    },
+    {
+      "branch_id": "B007",
+      "product_id": "P007",
+      "stock": 44,
+      "safety_stock": 15,
+      "target_stock": 40
+    },
+    {
+      "branch_id": "B007",
+      "product_id": "P008",
+      "stock": 75,
+      "safety_stock": 20,
+      "target_stock": 50
+    },
+    {
+      "branch_id": "B007",
+      "product_id": "P009",
+      "stock": 60,
+      "safety_stock": 15,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B007",
+      "product_id": "P010",
+      "stock": 15,
+      "safety_stock": 10,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B007",
+      "product_id": "P011",
+      "stock": 0,
+      "safety_stock": 5,
+      "target_stock": 15
+    },
+    {
+      "branch_id": "B007",
+      "product_id": "P012",
+      "stock": 17,
+      "safety_stock": 20,
+      "target_stock": 50
+    },
+    {
+      "branch_id": "B008",
+      "product_id": "P001",
+      "stock": 0,
+      "safety_stock": 20,
+      "target_stock": 40
+    },
+    {
+      "branch_id": "B008",
+      "product_id": "P002",
+      "stock": 28,
+      "safety_stock": 30,
+      "target_stock": 80
+    },
+    {
+      "branch_id": "B008",
+      "product_id": "P003",
+      "stock": 56,
+      "safety_stock": 30,
+      "target_stock": 80
+    },
+    {
+      "branch_id": "B008",
+      "product_id": "P004",
+      "stock": 22,
+      "safety_stock": 15,
+      "target_stock": 20
+    },
+    {
+      "branch_id": "B008",
+      "product_id": "P005",
+      "stock": 45,
+      "safety_stock": 15,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B008",
+      "product_id": "P006",
+      "stock": 20,
+      "safety_stock": 5,
+      "target_stock": 10
+    },
+    {
+      "branch_id": "B008",
+      "product_id": "P007",
+      "stock": 20,
+      "safety_stock": 15,
+      "target_stock": 40
+    },
+    {
+      "branch_id": "B008",
+      "product_id": "P008",
+      "stock": 0,
+      "safety_stock": 20,
+      "target_stock": 50
+    },
+    {
+      "branch_id": "B008",
+      "product_id": "P009",
+      "stock": 10,
+      "safety_stock": 15,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B008",
+      "product_id": "P010",
+      "stock": 21,
+      "safety_stock": 10,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B008",
+      "product_id": "P011",
+      "stock": 16,
+      "safety_stock": 5,
+      "target_stock": 15
+    },
+    {
+      "branch_id": "B008",
+      "product_id": "P012",
+      "stock": 75,
+      "safety_stock": 20,
+      "target_stock": 50
+    },
+    {
+      "branch_id": "B009",
+      "product_id": "P001",
+      "stock": 44,
+      "safety_stock": 20,
+      "target_stock": 40
+    },
+    {
+      "branch_id": "B009",
+      "product_id": "P002",
+      "stock": 120,
+      "safety_stock": 30,
+      "target_stock": 80
+    },
+    {
+      "branch_id": "B009",
+      "product_id": "P003",
+      "stock": 160,
+      "safety_stock": 30,
+      "target_stock": 80
+    },
+    {
+      "branch_id": "B009",
+      "product_id": "P004",
+      "stock": 10,
+      "safety_stock": 15,
+      "target_stock": 20
+    },
+    {
+      "branch_id": "B009",
+      "product_id": "P005",
+      "stock": 0,
+      "safety_stock": 15,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B009",
+      "product_id": "P006",
+      "stock": 3,
+      "safety_stock": 5,
+      "target_stock": 10
+    },
+    {
+      "branch_id": "B009",
+      "product_id": "P007",
+      "stock": 28,
+      "safety_stock": 15,
+      "target_stock": 40
+    },
+    {
+      "branch_id": "B009",
+      "product_id": "P008",
+      "stock": 55,
+      "safety_stock": 20,
+      "target_stock": 50
+    },
+    {
+      "branch_id": "B009",
+      "product_id": "P009",
+      "stock": 45,
+      "safety_stock": 15,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B009",
+      "product_id": "P010",
+      "stock": 60,
+      "safety_stock": 10,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B009",
+      "product_id": "P011",
+      "stock": 7,
+      "safety_stock": 5,
+      "target_stock": 15
+    },
+    {
+      "branch_id": "B009",
+      "product_id": "P012",
+      "stock": 0,
+      "safety_stock": 20,
+      "target_stock": 50
+    },
+    {
+      "branch_id": "B010",
+      "product_id": "P001",
+      "stock": 20,
+      "safety_stock": 20,
+      "target_stock": 40
+    },
+    {
+      "branch_id": "B010",
+      "product_id": "P002",
+      "stock": 0,
+      "safety_stock": 30,
+      "target_stock": 80
+    },
+    {
+      "branch_id": "B010",
+      "product_id": "P003",
+      "stock": 28,
+      "safety_stock": 30,
+      "target_stock": 80
+    },
+    {
+      "branch_id": "B010",
+      "product_id": "P004",
+      "stock": 14,
+      "safety_stock": 15,
+      "target_stock": 20
+    },
+    {
+      "branch_id": "B010",
+      "product_id": "P005",
+      "stock": 33,
+      "safety_stock": 15,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B010",
+      "product_id": "P006",
+      "stock": 15,
+      "safety_stock": 5,
+      "target_stock": 10
+    },
+    {
+      "branch_id": "B010",
+      "product_id": "P007",
+      "stock": 80,
+      "safety_stock": 15,
+      "target_stock": 40
+    },
+    {
+      "branch_id": "B010",
+      "product_id": "P008",
+      "stock": 25,
+      "safety_stock": 20,
+      "target_stock": 50
+    },
+    {
+      "branch_id": "B010",
+      "product_id": "P009",
+      "stock": 0,
+      "safety_stock": 15,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B010",
+      "product_id": "P010",
+      "stock": 10,
+      "safety_stock": 10,
+      "target_stock": 30
+    },
+    {
+      "branch_id": "B010",
+      "product_id": "P011",
+      "stock": 10,
+      "safety_stock": 5,
+      "target_stock": 15
+    },
+    {
+      "branch_id": "B010",
+      "product_id": "P012",
+      "stock": 55,
+      "safety_stock": 20,
+      "target_stock": 50
+    }
+  ]
+}

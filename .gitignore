@@ -1,0 +1,11 @@
+.venv/
+.env
+.streamlit/secrets.toml
+__pycache__/
+*.pyc
+logs/
+.DS_Store
+
+# Generated artifacts
+tmp/
+output/

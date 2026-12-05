@@ -1,0 +1,51 @@
+{
+  "version": "stationery-v1",
+  "currency": "TWD",
+  "assumptions": ["All prices include tax and delivery.", "No stock is reserved or changed by a recommendation.", "Supplier availability is unlimited in this simulated dataset.", "Minimum order quantity applies per product; quantities are whole units.", "Only products below safety stock need restocking."],
+  "products": [
+    {"id":"P001","name":"A4影印紙 / A4 paper","unit":"包 / pack","stock":8,"safety_stock":20,"target_stock":40},
+    {"id":"P002","name":"黑色原子筆 / Black pen","unit":"支 / pen","stock":15,"safety_stock":30,"target_stock":80},
+    {"id":"P003","name":"藍色原子筆 / Blue pen","unit":"支 / pen","stock":70,"safety_stock":30,"target_stock":80},
+    {"id":"P004","name":"便利貼 / Sticky notes","unit":"本 / pad","stock":10,"safety_stock":15,"target_stock":20},
+    {"id":"P005","name":"文件夾 / Folder","unit":"個 / folder","stock":7,"safety_stock":15,"target_stock":30},
+    {"id":"P006","name":"訂書機 / Stapler","unit":"台 / stapler","stock":3,"safety_stock":5,"target_stock":10},
+    {"id":"P007","name":"透明膠帶 / Tape","unit":"捲 / roll","stock":25,"safety_stock":15,"target_stock":40},
+    {"id":"P008","name":"筆記本 / Notebook","unit":"本 / book","stock":12,"safety_stock":20,"target_stock":50},
+    {"id":"P009","name":"白板筆 / Whiteboard marker","unit":"支 / marker","stock":8,"safety_stock":15,"target_stock":30},
+    {"id":"P010","name":"長尾夾 / Binder clips","unit":"盒 / box","stock":20,"safety_stock":10,"target_stock":30},
+    {"id":"P011","name":"標籤紙 / Label sheets","unit":"包 / pack","stock":2,"safety_stock":5,"target_stock":15},
+    {"id":"P012","name":"信封 / Envelopes","unit":"包 / pack","stock":30,"safety_stock":20,"target_stock":50}
+  ],
+  "suppliers": [
+    {"id":"S001","name":"文盛批發 / Value Wholesale","notes":"Lower prices; seven-day delivery."},
+    {"id":"S002","name":"速達文具 / Express Stationery","notes":"Two-day delivery."},
+    {"id":"S003","name":"辦公好夥伴 / Office Partner","notes":"Three-day delivery."}
+  ],
+  "quotes": [
+    {"product_id":"P001","supplier_id":"S001","unit_price":90,"lead_days":7,"moq":10},
+    {"product_id":"P001","supplier_id":"S002","unit_price":110,"lead_days":2,"moq":5},
+    {"product_id":"P001","supplier_id":"S003","unit_price":105,"lead_days":3,"moq":10},
+    {"product_id":"P002","supplier_id":"S001","unit_price":6,"lead_days":7,"moq":50},
+    {"product_id":"P002","supplier_id":"S002","unit_price":9,"lead_days":2,"moq":10},
+    {"product_id":"P002","supplier_id":"S003","unit_price":8,"lead_days":3,"moq":20},
+    {"product_id":"P003","supplier_id":"S002","unit_price":9,"lead_days":2,"moq":10},
+    {"product_id":"P004","supplier_id":"S001","unit_price":12,"lead_days":7,"moq":100},
+    {"product_id":"P004","supplier_id":"S002","unit_price":20,"lead_days":2,"moq":50},
+    {"product_id":"P004","supplier_id":"S003","unit_price":25,"lead_days":3,"moq":10},
+    {"product_id":"P005","supplier_id":"S001","unit_price":10.25,"lead_days":7,"moq":20},
+    {"product_id":"P005","supplier_id":"S002","unit_price":13.75,"lead_days":2,"moq":10},
+    {"product_id":"P005","supplier_id":"S003","unit_price":12.5,"lead_days":3,"moq":10},
+    {"product_id":"P006","supplier_id":"S001","unit_price":65,"lead_days":7,"moq":5},
+    {"product_id":"P006","supplier_id":"S002","unit_price":85,"lead_days":2,"moq":1},
+    {"product_id":"P006","supplier_id":"S003","unit_price":80,"lead_days":3,"moq":3},
+    {"product_id":"P007","supplier_id":"S002","unit_price":18,"lead_days":2,"moq":5},
+    {"product_id":"P008","supplier_id":"S001","unit_price":25,"lead_days":7,"moq":20},
+    {"product_id":"P008","supplier_id":"S002","unit_price":35,"lead_days":2,"moq":5},
+    {"product_id":"P008","supplier_id":"S003","unit_price":30,"lead_days":3,"moq":10},
+    {"product_id":"P009","supplier_id":"S001","unit_price":15,"lead_days":7,"moq":20},
+    {"product_id":"P009","supplier_id":"S002","unit_price":22,"lead_days":2,"moq":5},
+    {"product_id":"P009","supplier_id":"S003","unit_price":19,"lead_days":3,"moq":10},
+    {"product_id":"P010","supplier_id":"S003","unit_price":35,"lead_days":3,"moq":5},
+    {"product_id":"P012","supplier_id":"S003","unit_price":40,"lead_days":3,"moq":5}
+  ]
+}
