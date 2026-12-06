@@ -3,6 +3,40 @@
 首頁「Chain / 連鎖總覽」支援 **10 家分店 × 12 項商品，共 120 筆獨立庫存**。
 所有分店、庫存與報價均為教學模擬，非即時營運資料。原始單店展示、固定測試台與驗證紀錄仍可使用。
 
+## System 2: multi-agent verification and correction (Dec 2026)
+
+**English.** Chain requests now go through System 2 by default: a planning agent (LLM) turns the text into a
+structured requirement; a deterministic MCP tool (`check_request_scope`) and an independent review agent check
+it against the user's words, the previous requirement and the on-screen branch scope; the controller sends it
+back for **at most one** revision, asks the user when something is unknown, ambiguous or conflicts with the
+screen, and blocks it when it still fails. Only then is the MCP tool run, and `verify_chain_result` recomputes
+the result from the pinned data snapshot before anything is shown. Every step is saved and can be exported as
+`VERIFICATION_LOG.md`. System 1 (one model call) stays available for comparison.
+
+The **Multi-agent review** tab shows this module on its own: the agents and tools, a review workbench where any
+draft can be reviewed (the planning agent's, a live System 1 output, a hand-written JSON proposal, or a recorded
+System 1 error), the single-store validate-and-revise run, and the correction history with statistics and export.
+
+- Architecture, review codes, limits: [docs/system2-architecture.md](./docs/system2-architecture.md)
+- Recorded System 1 vs System 2 run with before/after corrections: [VERIFICATION_LOG.md](./VERIFICATION_LOG.md)
+- Evaluation: `python scripts/system2_evaluation.py --offline` (no model) or `--live` (real model calls)
+
+**中文.** 連鎖對話預設走 System 2：需求規劃 Agent 先把文字轉成結構化需求，再由確定性 MCP 工具
+`check_request_scope` 與獨立的審核 Agent 對照原文、上一輪需求與畫面分店範圍；不符時退回修正**最多一次**，
+遇到未知、模糊或與畫面衝突時改為詢問使用者，仍不通過就攔截。通過後才執行 MCP 工具，並由
+`verify_chain_result` 以同一份資料快照重算結果，驗證通過才顯示。全程保存，可匯出 VERIFICATION_LOG.md。
+網站可切換 System 1（單次模型呼叫）作為對照。
+
+獨立的「**Multi-agent review / 多代理審核**」分頁專門展示這個模組：
+- **Agent 分工：** 列出參與的 Agent 與工具。
+- **審核工作台：** 可以審核五種來源的草稿：
+  - 規劃 Agent 起草的需求；
+  - System 1 即時輸出；
+  - 人工貼上的 JSON 草稿；
+  - 已紀錄的 System 1 錯誤；
+  - 單店採購方案（驗證後修正）。
+- **修正紀錄與統計：** 查看每種審核發現的次數與修正前後，並可匯出。
+
 ## 連鎖營運操作
 
 1. 在「連鎖總覽」查看每店缺貨、待補貨商品與可調餘量。
@@ -17,9 +51,9 @@
 分店：B001 台北信義店、B002 台北中山店、B003 新北板橋店、B004 桃園中壢店、
 B005 新竹東區店、B006 台中西屯店、B007 台中北區店、B008 嘉義西區店、B009 台南東區店、B010 高雄苓雅店。
 
-真實模型模式將自由文字轉成有型別與 ID 驗證的工具參數，再透過真正的 MCP stdio 子程序執行工具。
-最終表格與金額由工具計算，不使用模型自行編造的庫存或金額。每次連鎖對話最多呼叫一次模型，
-沒有多代理或自主循環。最近六輪提供語意延續；各 UI 分店範圍的對話分開保存。
+以下描述 System 1 對照流程：真實模型模式將自由文字轉成有型別與 ID 驗證的工具參數，再透過真正的 MCP stdio 子程序執行工具。
+最終表格與金額由工具計算，不使用模型自行編造的庫存或金額。System 1 每次連鎖對話只呼叫一次模型；
+System 2 的多代理審核流程見上方說明。最近六輪提供語意延續；各 UI 分店範圍的對話分開保存。
 離線模式僅辨識有限關鍵字、完整店名、Bxxx/Pxxx 與預算期限，不保證理解所有說法或追問。
 查詢失敗、未知 ID 或格式不合法不會默默換店或使用其他資料。
 
@@ -33,31 +67,41 @@ MOQ 造成超額補貨會顯示在補貨後庫存。策略為啟發式，非全�
 
 新增程式與資料：`chain.py`（計算）、`chain_assistant.py`（模型工具路由與紀錄）、
 `chain_ui.py`（連鎖介面）、`data/branches.json`（可重現的固定模擬資料）。
-連鎖對話以 `case_id=CHAIN_CHAT` 保存原始模型路由、工具參數、工具結果、快照雜湊與 MCP trace。
-表單建議保留在目前瀏覽器 session，可下載 JSON；不會自動當作 AI 實驗紀錄。
+System 1 連鎖對話以 `case_id=CHAIN_CHAT`、System 2 以 `CHAIN_S2` 保存原始模型輸出、審核步驟、工具參數、工具結果、快照雜湊與 MCP trace。
+表單建議（可勾選「調貨 vs 只採購」並排比較）同樣經過結果驗證，以 `CHAIN_FORM` 寫入紀錄，可下載 JSON 與 CSV；
+表單不呼叫模型，不當作 AI 實驗證據。
 
-新增五個 MCP 工具（加原本六個，共十一個）：
+System 2 新增 `pipeline.py`（流程控制）、`agents.py`（規劃／審核 Agent）、`entities.py` 與 `lexicon.py`（確定性語意對照）、
+`review_rules.py`（範圍審核）、`requirement.py`（結構化需求）、`verify.py`（結果驗證）、`answers.py`（中英回答）。
+
+連鎖 MCP 工具（加原本六個單店工具，共十四個）：
 
 | 工具 | 功能 |
 |---|---|
+| `compare_supplier_quotes` | 多商品報價比較（最低單價、最快交期、缺報價商品） |
+| `check_request_scope` | System 2 範圍審核：對照原文、上一輪需求與畫面範圍 |
+| `verify_chain_result` | System 2 結果驗證：以同一快照重算 |
 | `list_branches` | 分店清單與區域 |
 | `get_chain_catalog` | 全連鎖模擬資料快照 |
 | `get_chain_summary` | 分店待補、缺貨與餘量總覽 |
 | `get_branch_inventory` | 依分店、商品、低庫存條件查詢 |
 | `plan_chain_restock` | 跨店調貨與共用預算採購建議 |
 
+查詢與規劃工具都接受 `expected_data_sha256`；資料版本不同時回傳 `DATA_VERSION_MISMATCH`，不會混用版本。
+
 以下為原始單店 System 1 實驗的操作說明。
 
 期中 PoC：**自然語言需求 → MCP Client → MCP Server → 模擬資料 → 單次 LLM 回答 → 保存原文**。
 
 本版提供能操作的 Streamlit 介面、12 項商品、3 家供應商、10 個測試情境，以及 AI Verification Log v1.0。
-已整合官方 `mcp==2.3.0`（不是獨立 `fastmcp` 套件）。這是 SDK v2 整合，尚無多代理或自動修正迴圈。
+已整合官方 `mcp==2.3.0`（不是獨立 `fastmcp` 套件）。原始單店流程是 System 1；測試台另有「System 2：驗證後修正一次」按鈕。
 對話介面透過 stdio 啟動真正的 MCP Server 子程序取得資料，連線失敗會明確報錯，不會默默改讀本機檔。
 固定測試台保留原有 System 1 測試快照，以維持 T10 注入測試與歷史比較的可重現性。
 
 ## 快速啟動
 
-這台 Mac 已建立專案虛擬環境。可以雙擊 [start.command](./start.command)，或在終端機執行：
+已建立虛擬環境的電腦：Mac 雙擊 [start.command](./start.command)，Windows 雙擊 [start.bat](./start.bat)
+（會自動開啟瀏覽器；關閉黑色視窗即停止），或在終端機執行：
 
 ```bash
 cd smart-procurement
@@ -101,9 +145,11 @@ py -m venv .venv
 
 | 分頁 | 功能 |
 |---|---|
+| Chain / 連鎖總覽 | 10 店庫存總覽、跨店查詢、缺貨篩選、AI 對話（預設 System 2，可切換 System 1 對照）、跨店調貨與採購規劃表單 |
+| Multi-agent review / 多代理審核 | Agent 分工、審核工作台（規劃 Agent／System 1 即時／人工草稿／歷史錯誤／單店方案）、修正紀錄與統計、匯出 |
 | Assistant | 自由輸入問題、提示按鈕、對話紀錄、功能分流、條件追問與範圍提示 |
 | Catalog | 庫存、補貨量、供應商、單價、交期、最低訂購量 |
-| Test bench | 10 個固定測試情境，每次執行保留獨立紀錄 |
+| Test bench | 10 個固定測試情境，每次執行保留獨立紀錄；可按「驗證後修正一次」比較修正前後 |
 | Verification log | 原始回答、事後檢查、人工診斷、JSON／Markdown 匯出 |
 
 主畫面只有自由輸入框與範例提示按鈕，不需要先填寫預算、期限或選商品。
@@ -159,7 +205,7 @@ T08 小數計算、T09 交期無解、T10 資料內提示注入。T10 只修改�
 
 對話紀錄（`case_id=CHAT`）保留原始回答與對話上下文，不套用固定採購 JSON 的自動檢查；需要人工驗證。
 自由文字是否誤導、優先順序是否合理、提示注入是否影響推理，仍須人工審閱。
-測試數據不會自動回傳給模型；沒有審核 Agent。
+「Run once」不會把檢查結果回傳給模型；「System 2：驗證後修正一次」會把驗證錯誤與來源事實回傳一次，並保留修正前後兩份答案。
 
 ## 保存與匯出
 
@@ -174,13 +220,20 @@ API 金鑰不會寫入上述紀錄。此本機 PoC 沒有多人權限隔離，�
 ./.venv/bin/python -m unittest discover -s tests -v
 ```
 
+Windows PowerShell：`.\.venv\Scripts\python.exe -m unittest discover -s tests -v`
+（中文輸出若亂碼，先執行 `$env:PYTHONIOENCODING="utf-8"`）。
+
+`tests/test_system2.py` 涵蓋語意對照、範圍審核、結果驗證（含竄改方案）、資料版本鎖定、離線與模擬模型的
+System 2 流程（修正一次、審核意見駁回、格式錯誤、API 錯誤、MCP 斷線）、任一來源草稿的審核及測試台修正；
+`tests/test_ui.py` 涵蓋連鎖總覽與多代理審核分頁的實際操作。
+
 測試使用暫存資料庫與模擬 HTTP，不呼叫付費 API，也不把測試假回覆寫進正式實驗紀錄。
 包含金額、MOQ、交期、編造來源、格式錯誤、保存原文、SDK 串接與 Streamlit 操作測試。
 
 ## 程式入口
 
 - [app.py](./app.py)：Streamlit 介面。
-- [mcp_server.py](./mcp_server.py)：官方 SDK v2 Server，提供六個 MCP 工具。
+- [mcp_server.py](./mcp_server.py)：官方 SDK v2 Server，提供十四個 MCP 工具（單店六個、連鎖八個）。
 - [mcp_client.py](./mcp_client.py)：stdio 子程序 Client 與通訊診斷。
 - [chat.py](./chat.py)：自由輸入、離線功能辨識、真實模型對話與範圍提示。
 - [core.py](./core.py)：資料、測試情境、離線示範與事後檢查。
@@ -188,6 +241,9 @@ API 金鑰不會寫入上述紀錄。此本機 PoC 沒有多人權限隔離，�
 - [service.py](./service.py)：串接生成、事後驗證及保存。
 - [storage.py](./storage.py)：SQLite 紀錄、人工審閱與匯出。
 - [docs/demo-script.md](./docs/demo-script.md)：英文展示腳本。
+- [pipeline.py](./pipeline.py)、[agents.py](./agents.py)、[review_rules.py](./review_rules.py)、[verify.py](./verify.py)：System 2。
+- [chain_ui.py](./chain_ui.py)：連鎖總覽分頁；[review_ui.py](./review_ui.py)：多代理審核分頁。
+- [scripts/system2_evaluation.py](./scripts/system2_evaluation.py)：System 1 vs System 2 評估。
 
 ## 官方實作參考
 
@@ -227,10 +283,10 @@ Streamlit 對話模式每次請求呼叫 `get_catalog`，並在 JSON 實驗紀�
 Server 不需要 OpenAI 金鑰。一般啟動 Streamlit 即可，由 Client 管理 Server 生命週期。
 手動執行 `python mcp_server.py` 會等待 stdio 協定輸入，不是網頁服務。
 
-## 期末擴充方向
+## 期末擴充（已完成）
 
-MCP 工具已備妥；後續可由採購規劃 Agent 提案，再讓審核 Agent 呼叫確定性驗證工具。
-加入明確的人工確認與採購草稿保存。期中先保留 System 1 的失敗證據，供前後比較。
+採購規劃 Agent 提案、審核 Agent 與確定性驗證工具審核、最多修正一次、人工確認與紀錄保存已在 System 2 完成，
+詳見 [docs/system2-architecture.md](./docs/system2-architecture.md)。System 1 的失敗證據保留，供前後比較。
 
 ## 預算內的多組補貨搭配
 
@@ -249,9 +305,12 @@ MCP 工具已備妥；後續可由採購規劃 Agent 提案，再讓審核 Agent
 
 後端支援 Cloudflare Workers AI 的 Chat Completions API，不必經過 OpenAI。
 在本機 .env 設定 AI_PROVIDER=cloudflare，填入 CLOUDFLARE_ACCOUNT_ID、
-CLOUDFLARE_API_TOKEN，以及 CLOUDFLARE_MODEL（範例 @cf/meta/llama-3.1-8b-instruct-fp8）。
+CLOUDFLARE_API_TOKEN，以及 CLOUDFLARE_MODEL（建議 @cf/meta/llama-3.3-70b-instruct-fp8-fast）。
+注意：期中使用的 @cf/meta/llama-3.1-8b-instruct-fp8 已被 Cloudflare 下架（HTTP 410），請更新 .env。
+可選 PLANNER_MODEL／REVIEWER_MODEL 讓兩個 Agent 使用不同模型。
 Token 必須具有該帳號的 Workers AI 使用權限。
 填妥後將 PROCUREMENT_MODE 改為 live_llm，重新啟動服務。
+換新金鑰後可先執行 `python scripts/check_ai_key.py`：只送一個極小的請求，顯示成功或失敗原因，不會印出金鑰。
 原本 OpenAI 設定保留；將 AI_PROVIDER 改回 openai 即可切回。
 預算搭配仍使用確定性計算，其他自由文字與固定測試台可呼叫實際模型。
 官方設定：https://developers.cloudflare.com/workers-ai/get-started/rest-api/

@@ -71,6 +71,7 @@ def call_model(api_key, model, catalog, request, instructions=SYSTEM_PROMPT):
         # Never persist exception bodies: they can include request/configuration details.
         labels = {401: "API 金鑰無效 / Invalid API key", 403: "無權使用 / Access denied",
                   404: "模型不存在或不可存取 / Model unavailable",
+                  410: "模型已停用或下架 / Model retired",
                   429: "額度不足或速率限制 / Quota or rate limit"}
         message = labels.get(status, "連線、逾時或 API 服務錯誤 / Connection, timeout or API error")
         raw = ""
@@ -109,7 +110,8 @@ def call_cloudflare(api_key, model, catalog, request, instructions):
     except APIError as exc:
         status = getattr(exc, "status_code", None)
         labels = {401: "Cloudflare Token 無效", 403: "Cloudflare Token 權限不足或帳號不符",
-                  404: "Cloudflare 帳號或模型不存在", 429: "Cloudflare 額度或速率限制"}
+                  404: "Cloudflare 帳號或模型不存在", 410: "Cloudflare 模型已下架，請更新 CLOUDFLARE_MODEL",
+                  429: "Cloudflare 額度或速率限制"}
         meta.update(response_status="api_error", error={"type": type(exc).__name__,
                     "http_status": status, "message": labels.get(status, "Cloudflare 連線、逾時或服務錯誤")})
     return {"raw_response": raw, "metadata": meta,

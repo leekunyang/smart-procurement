@@ -7,9 +7,20 @@ from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
 from core import load_catalog, make_request, reference_plan, audit_response
-from chain import load_chain, inventory as chain_inventory, summary as chain_summary, plan_restock
+from chain import load_chain, inventory as chain_inventory, summary as chain_summary, plan_restock, compare_quotes
+from review_rules import review_scope
+from verify import verify_result
 
 mcp = MCPServer("Stockwise Procurement", instructions="Read inventory and quotes before proposing purchases. All data is simulated; no orders are placed.")
+
+
+def pinned_chain(expected_data_sha256=None):
+    """Load the chain snapshot and refuse to work on a different version than the caller planned with."""
+    data = load_chain()
+    if expected_data_sha256 and data["data_sha256"] != expected_data_sha256:
+        raise ToolError(f"DATA_VERSION_MISMATCH: caller planned with {expected_data_sha256[:12]}, "
+                        f"server data is {data['data_sha256'][:12]}. Re-plan with the current snapshot.")
+    return data
 
 
 def check_ids(product_ids):
@@ -104,20 +115,20 @@ def get_chain_catalog() -> dict[str, Any]:
 
 
 @mcp.tool()
-def get_chain_summary(branch_ids: list[str] | None = None) -> dict[str, Any]:
+def get_chain_summary(branch_ids: list[str] | None = None, expected_data_sha256: str | None = None) -> dict[str, Any]:
     """Summarize low/out-of-stock SKUs and transferable surplus per branch."""
     try:
-        return chain_summary(branch_ids)
+        return chain_summary(branch_ids, data=pinned_chain(expected_data_sha256))
     except ValueError as exc:
         raise ToolError(str(exc)) from exc
 
 
 @mcp.tool()
 def get_branch_inventory(branch_ids: list[str] | None = None, product_ids: list[str] | None = None,
-                         low_stock_only: bool = False) -> dict[str, Any]:
+                         low_stock_only: bool = False, expected_data_sha256: str | None = None) -> dict[str, Any]:
     """Query specific branches/products; None includes all, unknown IDs are rejected."""
     try:
-        return chain_inventory(branch_ids, product_ids, low_stock_only)
+        return chain_inventory(branch_ids, product_ids, low_stock_only, data=pinned_chain(expected_data_sha256))
     except ValueError as exc:
         raise ToolError(str(exc)) from exc
 
@@ -126,14 +137,59 @@ def get_branch_inventory(branch_ids: list[str] | None = None, product_ids: list[
 def plan_chain_restock(branch_ids: list[str] | None = None, product_ids: list[str] | None = None,
                        budget: Annotated[float | None, Field(ge=0, le=1000000)] = None,
                        deadline_days: Annotated[int, Field(ge=1, le=90)] = 7,
-                       fill_target: bool = False, allow_transfers: bool = True) -> dict[str, Any]:
+                       fill_target: bool = False, allow_transfers: bool = True,
+                       expected_data_sha256: str | None = None) -> dict[str, Any]:
     """Recommend chain transfers then purchases under one shared budget.
 
     Donors retain target stock; each donor's surplus is allocated only once per plan.
     No stock reservation, mutation or order placement. MOQ applies per branch/product.
     """
     try:
-        return plan_restock(branch_ids, product_ids, budget, deadline_days, fill_target, allow_transfers)
+        return plan_restock(branch_ids, product_ids, budget, deadline_days, fill_target, allow_transfers,
+                            data=pinned_chain(expected_data_sha256))
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
+
+
+@mcp.tool()
+def compare_supplier_quotes(product_ids: list[str] | None = None,
+                            deadline_days: Annotated[int | None, Field(ge=1, le=90)] = None,
+                            expected_data_sha256: str | None = None) -> dict[str, Any]:
+    """Compare supplier quotes for one or more products; products without quotes are listed, never priced."""
+    try:
+        return compare_quotes(product_ids, deadline_days, data=pinned_chain(expected_data_sha256))
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
+
+
+@mcp.tool()
+def check_request_scope(text: str, proposal: dict[str, Any] | None = None, previous: dict[str, Any] | None = None,
+                        ui_branch_scope: list[str] | None = None, planner_mode: str = "new",
+                        expected_data_sha256: str | None = None) -> dict[str, Any]:
+    """System 2 scope review: are the proposal's branches, products and conditions grounded in the words?
+
+    Returns verdict pass, revise (the agent must fix listed issues) or clarify (ask the user), with
+    the deterministic grounding, field checks and a suggested requirement. Read-only.
+    """
+    try:
+        data = pinned_chain(expected_data_sha256)
+        result = review_scope(text, proposal, previous, ui_branch_scope, data, planner_mode)
+        return {**result, "data_sha256": data["data_sha256"]}
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
+
+
+@mcp.tool()
+def verify_chain_result(tool: str, arguments: dict[str, Any], result: dict[str, Any],
+                        expected_data_sha256: str | None = None) -> dict[str, Any]:
+    """System 2 result review: recompute a chain tool result against the pinned snapshot.
+
+    Checks quotes, subtotals, totals, budget, MOQ, lead times, donor surplus, balances and scope.
+    Never edits the result.
+    """
+    try:
+        data = pinned_chain(expected_data_sha256)
+        return {**verify_result(tool, arguments, result, data), "data_sha256": data["data_sha256"]}
     except ValueError as exc:
         raise ToolError(str(exc)) from exc
 

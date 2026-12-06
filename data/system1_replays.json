@@ -1,0 +1,55 @@
+{
+  "notice": "Recorded or reconstructed System 1 (chain-router-v1) outputs, replayed through System 2 for demonstration. They are not generated during the replay.",
+  "cases": [
+    {
+      "id": "C01-1031",
+      "label_zh": "C01 · 10/31 llama-3.1-8b：A4 紙被選成信封 P012",
+      "label_en": "C01 · Oct 31 llama-3.1-8b: A4 paper mapped to envelopes P012",
+      "provenance": "Reconstructed from docs/ai-verification-2026-10-31.md (run 2beef68a15e14f6cb0ea32f3dab20433); the raw log stays on the original machine.",
+      "model": "@cf/meta/llama-3.1-8b-instruct-fp8 (retired 2026-11-20)",
+      "text": "比較 B001 和 B006 的 A4 紙庫存",
+      "previous": null,
+      "raw": "{\"action\": \"inventory\", \"branch_ids\": [\"B001\", \"B006\"], \"product_ids\": [\"P012\"]}"
+    },
+    {
+      "id": "C02-1031",
+      "label_zh": "C02 · 10/31 llama-3.1-8b：台北、台中分店漏掉 B002",
+      "label_en": "C02 · Oct 31 llama-3.1-8b: Taipei/Taichung set misses B002",
+      "provenance": "Reconstructed from docs/ai-verification-2026-10-31.md (run 8a1dc08887114863883c14ab76e331b4).",
+      "model": "@cf/meta/llama-3.1-8b-instruct-fp8 (retired 2026-11-20)",
+      "text": "比較台北所有分店與台中所有分店的 A4 紙庫存，全部列出",
+      "previous": null,
+      "raw": "{\"action\": \"inventory\", \"branch_ids\": [\"B001\", \"B006\", \"B007\"], \"product_ids\": [\"P001\"]}"
+    },
+    {
+      "id": "C02-1206",
+      "label_zh": "C02 · 12/06 llama-3.3-70b：把「台北」當成整個北區",
+      "label_en": "C02 · Dec 6 llama-3.3-70b: treats Taipei as the whole north region",
+      "provenance": "Raw System 1 router output captured on 2026-12-06 while choosing a replacement model (whitespace normalised).",
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "text": "比較台北所有分店與台中所有分店的 A4 紙庫存，全部列出",
+      "previous": null,
+      "raw": "```json\n{\"action\": \"inventory\", \"branch_ids\": [\"B001\", \"B002\", \"B003\", \"B004\", \"B005\", \"B006\", \"B007\"], \"product_ids\": [\"P001\"], \"budget\": null, \"deadline_days\": 7, \"fill_target\": false, \"allow_transfers\": true}\n```"
+    },
+    {
+      "id": "C09-1031",
+      "label_zh": "C09 · 10/31 llama-3.1-8b：追問後分店、商品與補滿設定遺失",
+      "label_en": "C09 · Oct 31 llama-3.1-8b: follow-up drops branch, product and top-up",
+      "provenance": "Reconstructed from docs/ai-verification-2026-10-31.md (run e5787fe7f44e423b8ead0d042915edc4).",
+      "model": "@cf/meta/llama-3.1-8b-instruct-fp8 (retired 2026-11-20)",
+      "text": "改成預算一百元、一天內，而且不要調貨",
+      "previous": {"action": "restock", "branch_ids": ["B001"], "product_ids": ["P001"], "budget": 5000.0, "deadline_days": 3, "fill_target": true, "allow_transfers": true},
+      "raw": "{\"action\": \"restock\", \"branch_ids\": null, \"product_ids\": null, \"budget\": 100, \"deadline_days\": 1, \"fill_target\": false, \"allow_transfers\": false}"
+    },
+    {
+      "id": "C09-1206",
+      "label_zh": "C09 · 12/06 llama-4-scout：同類追問遺失（實測原始輸出）",
+      "label_en": "C09 · Dec 6 llama-4-scout: same follow-up loss (captured raw output)",
+      "provenance": "Raw System 1 router output captured on 2026-12-06 while comparing models (whitespace normalised).",
+      "model": "@cf/meta/llama-4-scout-17b-16e-instruct",
+      "text": "改成預算一百元、一天內，而且不要調貨",
+      "previous": {"action": "restock", "branch_ids": ["B001"], "product_ids": ["P001"], "budget": 5000.0, "deadline_days": 3, "fill_target": true, "allow_transfers": true},
+      "raw": "```\n{\"action\": \"restock\", \"branch_ids\": null, \"product_ids\": null, \"budget\": 100, \"deadline_days\": 1, \"fill_target\": false, \"allow_transfers\": false}\n```"
+    }
+  ]
+}

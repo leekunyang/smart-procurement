@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import sqlite3
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
@@ -20,14 +21,22 @@ def db_path():
     return Path(os.environ.get("PROCUREMENT_LOG_DB", str(ROOT / "logs" / "experiments.sqlite3")))
 
 
+@contextmanager
 def connect():
+    """Open, commit and always close: Windows cannot delete a database file left open."""
     path = db_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(path, timeout=10)
-    con.execute("CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, created_at TEXT NOT NULL, payload TEXT NOT NULL)")
-    con.execute("CREATE TABLE IF NOT EXISTS reviews (id TEXT PRIMARY KEY, run_id TEXT NOT NULL, created_at TEXT NOT NULL, payload TEXT NOT NULL)")
-    con.commit()
-    return con
+    try:
+        con.execute("CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, created_at TEXT NOT NULL, payload TEXT NOT NULL)")
+        con.execute("CREATE TABLE IF NOT EXISTS reviews (id TEXT PRIMARY KEY, run_id TEXT NOT NULL, created_at TEXT NOT NULL, payload TEXT NOT NULL)")
+        yield con
+        con.commit()
+    except BaseException:
+        con.rollback()
+        raise
+    finally:
+        con.close()
 
 
 def save_run(payload):
@@ -91,4 +100,99 @@ def export_markdown(runs, reviews):
                           "Expected: " + review["expected"], "", "Evidence / diagnosis: " + review["explanation"], "",
                           "System 2 proposal: " + review["future_fix"], ""])
     lines.extend(["Full prompts, input snapshots, usage and response metadata are included in the JSON export.", ""])
+    return "\n".join(lines)
+
+
+def _requirement_line(req):
+    if not req:
+        return "none"
+    keys = ("action", "branch_ids", "product_ids", "budget", "deadline_days", "fill_target", "allow_transfers")
+    return ", ".join(f"{k}={json.dumps(req.get(k), ensure_ascii=False)}" for k in keys)
+
+
+def _fenced(text):
+    """Code block that survives model output which already contains ``` fences."""
+    fence = "````" if "```" in (text or "") else "```"
+    return [fence, text or "", fence]
+
+
+def export_system2_markdown(runs, title="VERIFICATION_LOG — Stockwise System 2"):
+    """English before/after log for System 2 records (chain assistant and test bench)."""
+    chain = [r for r in runs if r.get("case_id") == "CHAIN_S2"]
+    bench = [r for r in runs if r.get("flow_version") == "system2-bench-v1"]
+    lines = [f"# {title}", "", f"Exported (UTC): {now()}", "",
+             "Every record keeps the first System 1 draft, the review findings and the corrected result. "
+             "Nothing is overwritten. All data is simulated; every plan is a recommendation and nothing is ordered.",
+             "Offline-demo records use rules instead of a model and are not AI evidence. Replayed records re-review a "
+             "recorded System 1 output; the replayed draft itself was not generated in that run. Manual-draft records "
+             "review a proposal typed by a person; only their revision (if any) comes from the model.", ""]
+    if chain:
+        counts = {}
+        for r in chain:
+            counts[r["status"]] = counts.get(r["status"], 0) + 1
+        lines += ["## Chain assistant (multi-agent System 2)", "", "| Status | Records |", "|---|---:|"]
+        lines += [f"| {k} | {v} |" for k, v in sorted(counts.items())] + [""]
+        for r in chain:
+            planner = r.get("agents", {}).get("planner", {})
+            reviewer = r.get("agents", {}).get("reviewer", {})
+            lines += [f"### {r['id'][:8]} · {r['status']} · {r['source']}", "",
+                      f"- Time (UTC): {r['created_at']}", f"- Request: {r['request']['text']}",
+                      f"- On-screen branch scope: {r['request'].get('ui_branch_scope')}",
+                      f"- Previous requirement: {_requirement_line(r.get('requirement_before'))}",
+                      f"- Planner: {planner.get('model')} ({planner.get('prompt_version')}); "
+                      f"reviewer: {reviewer.get('model')} ({reviewer.get('prompt_version')})",
+                      f"- Data snapshot SHA256: {r.get('data_sha256')}", f"- Revisions: {r.get('revisions', 0)}",
+                      f"- Latency: {r.get('latency_seconds')} s", ""]
+            first = next((s for s in r["steps"] if s.get("agent") == "planner"), None)
+            if first:
+                heading = {"recorded": "**Recorded System 1 draft (replayed; not generated in this run)**",
+                           "system1_live": "**System 1 draft (generated in this run, then reviewed by System 2)**",
+                           "manual": "**Hand-written draft (entered by a person; not model output)**"}.get(
+                    first.get("draft_kind", "recorded"), "") if first.get("replayed") else "**First draft (planning agent)**"
+                lines += [heading, ""] + _fenced(first.get("raw_output") or json.dumps(first.get("parsed"), ensure_ascii=False)) +                          ["", f"Parsed requirement: {_requirement_line(r.get('requirement_initial'))}", ""]
+            findings = []
+            for s in r["steps"]:
+                if s["stage"] != "review":
+                    continue
+                for i in s.get("issues", []):
+                    findings.append(f"- attempt {s.get('attempt')} · rules · {i['code']}: {i['message_en']}")
+                for i in s.get("active_issues", []):
+                    findings.append(f"- attempt {s.get('attempt')} · review agent: {i['message_en']}")
+                for i in s.get("overruled_issues", []):
+                    findings.append(f"- attempt {s.get('attempt')} · review agent (overruled: {i['overruled_because']}): {i['message_en']}")
+            lines += ["**Review findings**", ""] + (findings or ["- none"]) + [""]
+            revision = next((s for s in r["steps"] if s["stage"] == "revise"), None)
+            if revision:
+                parsed = revision.get("parsed") or {}
+                lines += ["**Correction (planner revision)**", "", f"Revised requirement: {_requirement_line(parsed.get('requirement'))}", ""]
+            if r.get("requirement_final"):
+                verification = r.get("verification") or {}
+                passed = sum(c["ok"] for c in verification.get("checks", []))
+                lines += ["**Final result**", "", f"- Executed requirement: {_requirement_line(r['requirement_final'])}",
+                          f"- MCP tool: {r.get('tool')}", f"- Result verification: {passed}/{len(verification.get('checks', []))} checks passed",
+                          f"- Answer: {(r.get('answer') or {}).get('en', '')}", ""]
+            elif r.get("clarification"):
+                lines += ["**Outcome: not executed**", "", r["clarification"]["message_en"], ""]
+            elif r.get("error"):
+                lines += ["**Outcome: error**", "", f"{r['error']['code']}: {r['error']['message_en']}", ""]
+            elif r.get("answer"):
+                lines += ["**Outcome**", "", r["answer"]["en"], ""]
+    if bench:
+        lines += ["## Test bench (validator feedback and one revision)", "",
+                  "| Run | Case | First answer | After revision | Status |", "|---|---|---|---|---|"]
+        for r in bench:
+            first = r["attempts"][0]["audit"]["status"] if r.get("attempts") else "—"
+            final = (r.get("final_audit") or {}).get("status", "—")
+            lines.append(f"| {r['id'][:8]} | {r['case_id']} | {first} | {final if len(r.get('attempts', [])) > 1 else '(not needed)'} | {r.get('system2_status')} |")
+        lines.append("")
+        for r in bench:
+            lines += [f"### {r['id'][:8]} · {r['case_id']} · {r.get('system2_status')}", "",
+                      f"- Model: {r['metadata'].get('returned_model') or r['metadata'].get('requested_model')}",
+                      f"- Budget {r['request']['budget']}, deadline {r['request']['deadline_days']} days, products {', '.join(r['request']['product_ids'])}", ""]
+            for a in r.get("attempts", []):
+                if a["role"] == "planner":
+                    lines += [f"**Answer attempt {a['attempt']}** — validator: {a['audit']['status']}", ""] +                              _fenced(a["raw_response"]) + [""]
+                    lines += [f"- {e}" for e in a["audit"]["errors"]] + [""]
+    if not chain and not bench:
+        lines += ["No System 2 records in this export.", ""]
     return "\n".join(lines)

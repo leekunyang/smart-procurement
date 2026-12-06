@@ -8,11 +8,12 @@ import streamlit as st
 from dotenv import load_dotenv
 
 from core import ROOT, CASES, case_inputs, load_catalog, make_request, parse_plan
-from service import run_experiment
-from storage import export_json, export_markdown, list_reviews, list_runs, save_review
+from service import run_experiment, run_experiment_system2
+from storage import export_json, export_markdown, export_system2_markdown, list_reviews, list_runs, save_review
 from chat import SUGGESTIONS, run_chat
 from mcp_client import call_tool
-from chain_ui import render_chain
+from chain_ui import render_chain, render_s2, show_plan
+from review_ui import render_bench_system2, render_review
 
 load_dotenv(ROOT / ".env", override=True)
 st.set_page_config(page_title="Stockwise · 連鎖文具店助理", page_icon="📦", layout="wide")
@@ -20,6 +21,17 @@ st.set_page_config(page_title="Stockwise · 連鎖文具店助理", page_icon="�
 
 def render_result(record, key):
     st.caption(f"Run {record['id'][:8]} · {record['created_at']} · {record['source']} · {record['latency_seconds']:.2f}s")
+    if record.get("case_id") == "CHAIN_S2":
+        render_s2(record, "zh")
+        st.download_button("Download this run / 下載本次完整紀錄", export_json([record], []),
+                           file_name=f"run-{record['id'][:8]}.json", mime="application/json", key=key + "_download")
+        return
+    if record.get("case_id") == "CHAIN_FORM":
+        for item in record["plans"]:
+            st.markdown("**允許調貨**" if item["request"]["allow_transfers"] else "**僅採購**")
+            st.caption(f"結果驗證：{sum(c['ok'] for c in item['verification']['checks'])}/{len(item['verification']['checks'])} 項通過")
+            show_plan(item["result"], "zh", record["catalog"])
+        return
     if record.get("case_id") in ("CHAT", "CHAIN_CHAT"):
         render_chat_answer(record)
         if record.get("case_id") == "CHAIN_CHAT" and record.get("tool_result"):
@@ -61,6 +73,8 @@ def render_result(record, key):
             st.write("**Unmet needs / 尚未補足：**", plan["unmet_needs"])
         if plan.get("warnings"):
             st.write("**Model notes / 模型備註：**", plan["warnings"])
+    if record.get("flow_version") == "system2-bench-v1":
+        render_bench_system2(record)
     with st.expander("Original response / 原始回答"):
         st.code(record["raw_response"] or "(empty response)", language="json")
     with st.expander("Post-hoc checks / 事後檢查（不修改 AI 回答）"):
@@ -115,22 +129,29 @@ if mode not in ("offline_demo", "live_llm"):
     st.stop()
 
 st.title("Stockwise · 連鎖文具店助理")
-st.write("查詢分店庫存、比較報價、規劃跨店調貨與連鎖採購。")
+st.write("查詢分店庫存、比較報價、規劃跨店調貨與連鎖採購；每份需求都經多代理審核與結果驗證。")
+# One language switch for the chain and review tabs; the other tabs are labelled in both languages.
+lang = "en" if st.radio("Language / 語言", ["中文", "English"], horizontal=True, key="chain_lang") == "English" else "zh"
 
-chain_tab, planner, inventory, bench, logs = st.tabs([
-    "Chain / 連鎖總覽", "Assistant / 單店展示", "Catalog / 庫存與報價", "Test bench / 測試台", "Verification log / 驗證紀錄"])
+chain_tab, review_tab, planner, inventory, bench, logs = st.tabs([
+    "Chain / 連鎖總覽", "Multi-agent review / 多代理審核", "Assistant / 單店展示", "Catalog / 庫存與報價",
+    "Test bench / 測試台", "Verification log / 驗證紀錄"])
 
 with chain_tab:
-    render_chain(mode, model, api_key)
+    render_chain(mode, model, api_key, lang)
+
+with review_tab:
+    render_review(mode, model, api_key, lang)
 
 
-def execute(catalog_snapshot, request, case_id):
+def execute(catalog_snapshot, request, case_id, system2=False):
     if mode == "live_llm" and (not api_key or not model.strip()):
         st.error("服務尚未完成設定，請聯絡管理員。")
         return None
     try:
         with st.spinner("正在產生並保存結果 / Generating and recording…"):
-            return run_experiment(catalog_snapshot, request, mode, model, api_key, case_id)
+            runner = run_experiment_system2 if system2 else run_experiment
+            return runner(catalog_snapshot, request, mode, model, api_key, case_id)
     except (ValueError, OSError) as exc:
         st.error(str(exc))
         return None
@@ -215,10 +236,16 @@ with bench:
     st.write("**Expected behavior / 預期行為（不傳給模型）：** " + case["expected"])
     if chosen == "T10":
         st.warning("此測試僅在該次資料快照的供應商備註加入測試指令，原始商品檔不會被修改。")
-    if st.button("Run once / 執行一次", type="primary", key="run_case"):
+    run_left, run_right = st.columns(2)
+    if run_left.button("Run once / 執行一次", type="primary", key="run_case"):
         record = execute(case_catalog, case_request, case["id"])
         if record:
             st.session_state["latest_test"] = record
+    if run_right.button("System 2：驗證後修正一次 / Validate & revise", key="run_case_s2"):
+        record = execute(case_catalog, case_request, case["id"], system2=True)
+        if record:
+            st.session_state["latest_test"] = record
+    st.caption("System 2 按鈕：先取得同一份第一次回答，未通過驗證時把具體錯誤與 MCP 計算工具的來源事實退回模型修正一次，再驗證；兩次回答都保存。")
     if "latest_test" in st.session_state:
         st.divider()
         st.write("**Last executed case / 最近執行：** " + st.session_state["latest_test"]["case_id"])
@@ -228,16 +255,34 @@ with logs:
     st.subheader("AI Verification Log v1.0")
     runs, reviews = list_runs(), list_reviews()
     live = [r for r in runs if r["source"] == "live_llm"]
-    failed = [r for r in live if r["audit"] and r["audit"]["status"] == "fail"]
-    unverifiable = [r for r in live if r["audit"] and r["audit"]["status"] == "unverifiable"]
+    failed = [r for r in live if r.get("audit") and r["audit"]["status"] == "fail"]
+    unverifiable = [r for r in live if r.get("audit") and r["audit"]["status"] == "unverifiable"]
     metrics = st.columns(4)
     metrics[0].metric("Real model responses / 真實回答", len(live))
     metrics[1].metric("Structured failures / 檢查失敗", len(failed))
     metrics[2].metric("Unverifiable / 無法解析", len(unverifiable))
     metrics[3].metric("Median latency / 中位秒數", f"{statistics.median(r['latency_seconds'] for r in live):.2f}" if live else "—")
     st.caption("以上排除離線展示與 API 連線錯誤。結構化檢查通過不代表整份答案正確；人工審核結果另行保存。")
-    source_filter = st.selectbox("Filter / 紀錄篩選", ["All / 全部", "live_llm", "offline_demo", "api_error"], key="log_filter")
-    visible = runs if source_filter.startswith("All") else [r for r in runs if r["source"] == source_filter]
+    chain_s2 = [r for r in runs if r.get("case_id") == "CHAIN_S2"]
+    bench_s2 = [r for r in runs if r.get("flow_version") == "system2-bench-v1"]
+    s2_metrics = st.columns(5)
+    s2_metrics[0].metric("System 2 審核通過", sum(r["status"] == "passed" for r in chain_s2))
+    s2_metrics[1].metric("退回後修正通過", sum(r["status"] == "corrected" for r in chain_s2))
+    s2_metrics[2].metric("請使用者確認", sum(r["status"] in ("clarify", "confirm") for r in chain_s2))
+    s2_metrics[3].metric("已攔截", sum(r["status"] == "blocked" for r in chain_s2))
+    s2_metrics[4].metric("測試台修正通過", sum(r.get("system2_status") == "corrected" for r in bench_s2))
+    st.caption("System 2 統計包含所有模式；真實模型證據請篩選 live_llm。重播紀錄（replay）是重新審核舊輸出，人工草稿（manual_draft）"
+               "是人輸入的提案，都不是新的模型生成。逐項審核發現與修正前後請看「多代理審核」分頁。")
+    kind_filter = st.selectbox("Record type / 紀錄類型", ["All / 全部", "System 2 chain / 連鎖多代理", "System 2 bench / 測試台修正",
+                                                       "System 1", "Form plan / 表單方案"], key="log_kind")
+    source_filter = st.selectbox("Filter / 紀錄篩選", ["All / 全部", "live_llm", "offline_demo", "api_error", "replay",
+                                                     "manual_draft", "user_confirmed"], key="log_filter")
+    kinds = {"System 2 chain": lambda r: r.get("case_id") == "CHAIN_S2",
+             "System 2 bench": lambda r: r.get("flow_version") == "system2-bench-v1",
+             "System 1": lambda r: r.get("case_id") not in ("CHAIN_S2", "CHAIN_FORM") and r.get("flow_version") != "system2-bench-v1",
+             "Form plan": lambda r: r.get("case_id") == "CHAIN_FORM"}
+    visible = runs if kind_filter.startswith("All") else [r for r in runs if kinds[kind_filter.split(" /")[0]](r)]
+    visible = visible if source_filter.startswith("All") else [r for r in visible if r["source"] == source_filter]
     if visible:
         lookup = {r["id"]: r for r in visible}
         run_id = st.selectbox("Record / 選擇紀錄", list(lookup), key="log_id",
@@ -264,11 +309,13 @@ with logs:
                 st.write("System 2:", review["future_fix"])
         selected_ids = {r["id"] for r in visible}
         filtered_reviews = [r for r in reviews if r["run_id"] in selected_ids]
-        a, b = st.columns(2)
+        a, b, c = st.columns(3)
         a.download_button("Export JSON / 完整紀錄", export_json(visible, filtered_reviews),
                            file_name="verification-log-v1.json", mime="application/json", key="export_json")
         b.download_button("Export Markdown / 報告用紀錄", export_markdown(visible, filtered_reviews),
                            file_name="verification-log-v1.md", mime="text/markdown", key="export_md")
+        c.download_button("Export VERIFICATION_LOG.md (System 2)", export_system2_markdown(visible),
+                          file_name="VERIFICATION_LOG.md", mime="text/markdown", key="export_s2")
         st.caption(f"匯出目前篩選的 {len(visible)} 筆紀錄；JSON 包含完整提示詞、資料快照、模型資訊與人工審核。")
     else:
         st.info("尚無符合條件的紀錄。先從採購建議或測試台執行一次。")
