@@ -1,55 +1,75 @@
 {
-  "version": "stationery-chain-v1",
+  "version": "stationery-chain-v1.1",
   "simulated": true,
   "branches": [
     {
       "id": "B001",
       "name": "台北信義店",
+      "name_en": "Taipei Xinyi",
+      "city": "台北",
       "region": "北區"
     },
     {
       "id": "B002",
       "name": "台北中山店",
+      "name_en": "Taipei Zhongshan",
+      "city": "台北",
       "region": "北區"
     },
     {
       "id": "B003",
       "name": "新北板橋店",
+      "name_en": "New Taipei Banqiao",
+      "city": "新北",
       "region": "北區"
     },
     {
       "id": "B004",
       "name": "桃園中壢店",
+      "name_en": "Taoyuan Zhongli",
+      "city": "桃園",
       "region": "北區"
     },
     {
       "id": "B005",
       "name": "新竹東區店",
+      "name_en": "Hsinchu East",
+      "city": "新竹",
       "region": "北區"
     },
     {
       "id": "B006",
       "name": "台中西屯店",
+      "name_en": "Taichung Xitun",
+      "city": "台中",
       "region": "中區"
     },
     {
       "id": "B007",
       "name": "台中北區店",
+      "name_en": "Taichung North",
+      "city": "台中",
       "region": "中區"
     },
     {
       "id": "B008",
       "name": "嘉義西區店",
+      "name_en": "Chiayi West",
+      "city": "嘉義",
       "region": "南區"
     },
     {
       "id": "B009",
       "name": "台南東區店",
+      "name_en": "Tainan East",
+      "city": "台南",
       "region": "南區"
     },
     {
       "id": "B010",
       "name": "高雄苓雅店",
+      "name_en": "Kaohsiung Lingya",
+      "city": "高雄",
       "region": "南區"
     }
   ],

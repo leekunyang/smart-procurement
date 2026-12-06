@@ -9,7 +9,9 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
     async def test_tools_and_sdk_version(self):
         async with Client(mcp) as client:
             names = {t.name for t in (await client.list_tools()).tools}
-            self.assertEqual(len(names), 11)
+            self.assertEqual(len(names), 14)
+            for name in ("check_request_scope", "verify_chain_result", "compare_supplier_quotes"):
+                self.assertIn(name, names)
             self.assertIn("plan_chain_restock", names)
             self.assertIn("validate_purchase_plan", names)
             status = await client.call_tool("get_server_status", {})

@@ -1,20 +1,29 @@
 """Read-only chain inventory and deterministic transfer/purchase planning."""
 import copy
+import hashlib
 import json
 from decimal import Decimal
 
 from core import ROOT, load_catalog, money
 
 
+def data_fingerprint(data):
+    """SHA256 of the snapshot content; every System 2 step must use the same value."""
+    content = {k: v for k, v in data.items() if k != "data_sha256"}
+    return hashlib.sha256(json.dumps(content, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+
+
 def load_chain():
     data = json.loads((ROOT / "data" / "branches.json").read_text(encoding="utf-8"))
     catalog = load_catalog()
-    return {**data, "currency": catalog["currency"],
-            "products": [{k: p[k] for k in ("id", "name", "unit")} for p in catalog["products"]],
-            "suppliers": catalog["suppliers"], "quotes": catalog["quotes"],
-            "assumptions": ["教學模擬資料，非即時營運庫存。", "調出店保留目標庫存；同區調貨一天、跨區兩天。",
-                            "模擬調貨運費為零，供應商報價含稅運；未計算實際物流費。",
-                            "採購 MOQ 逐店逐商品計算，不合併訂單；建議不預留庫存、不下單。"]}
+    chain = {**data, "currency": catalog["currency"],
+             "products": [{k: p[k] for k in ("id", "name", "unit")} for p in catalog["products"]],
+             "suppliers": catalog["suppliers"], "quotes": catalog["quotes"],
+             "assumptions": ["教學模擬資料，非即時營運庫存。", "調出店保留目標庫存；同區調貨一天、跨區兩天。",
+                             "模擬調貨運費為零，供應商報價含稅運；未計算實際物流費。",
+                             "採購 MOQ 逐店逐商品計算，不合併訂單；建議不預留庫存、不下單。"]}
+    chain["data_sha256"] = data_fingerprint(chain)
+    return chain
 
 
 def selected_ids(values, known, label):
@@ -43,7 +52,7 @@ def inventory(branch_ids=None, product_ids=None, low_stock_only=False, data=None
                      "unit": products[row["product_id"]]["unit"], "low_stock": low,
                      "required_quantity": max(0, row["target_stock"] - row["stock"]) if low else 0,
                      "transferable_quantity": max(0, row["stock"] - row["target_stock"])})
-    return {"rows": rows, "simulated": True}
+    return {"rows": rows, "simulated": True, "data_sha256": data.get("data_sha256")}
 
 
 def summary(branch_ids=None, data=None):
@@ -59,7 +68,7 @@ def summary(branch_ids=None, data=None):
                        "out_of_stock_skus": sum(r["stock"] == 0 for r in items),
                        "required_units": sum(r["required_quantity"] for r in items),
                        "transferable_units": sum(r["transferable_quantity"] for r in items)})
-    return {"branches": result, "branch_count": len(result), "simulated": True,
+    return {"branches": result, "branch_count": len(result), "simulated": True, "data_sha256": data.get("data_sha256"),
             "notice": "數量合計跨不同商品單位，僅作營運概覽，不代表金額。"}
 
 
@@ -132,6 +141,34 @@ def plan_restock(branch_ids=None, product_ids=None, budget=None, deadline_days=7
             "budget": float(cap) if cap is not None else None, "deadline_days": deadline_days,
             "transfers": transfers, "purchases": purchases, "balances": balances, "unmet_needs": unmet,
             "purchase_total": float(spent), "remaining_budget": float(cap - spent) if cap is not None else None,
-            "simulated": True, "executed": False,
+            "simulated": True, "executed": False, "data_sha256": data.get("data_sha256"),
             "assumptions": data["assumptions"],
             "strategy": "缺貨優先、同區調貨優先，再依各店完整採購成本選供應商；啟發式規劃，非全域最佳解。"}
+
+
+def compare_quotes(product_ids=None, deadline_days=None, data=None):
+    """Supplier quotes for one or more products; products without quotes are listed, never priced."""
+    data = data or load_chain()
+    if deadline_days is not None and (type(deadline_days) is not int or not 1 <= deadline_days <= 90):
+        raise ValueError("到貨期限須為 1–90 的整數天數。")
+    products = {p["id"]: p for p in data["products"]}
+    suppliers = {s["id"]: s["name"] for s in data["suppliers"]}
+    pids = selected_ids(product_ids, products, "商品")
+    rows, missing = [], []
+    for pid in pids:
+        quotes = [q for q in data["quotes"] if q["product_id"] == pid
+                  and (deadline_days is None or q["lead_days"] <= deadline_days)]
+        if not quotes:
+            missing.append(pid)
+            continue
+        cheapest = min(quotes, key=lambda q: (money(q["unit_price"]), q["lead_days"], q["supplier_id"]))
+        fastest = min(quotes, key=lambda q: (q["lead_days"], money(q["unit_price"]), q["supplier_id"]))
+        for q in sorted(quotes, key=lambda q: (money(q["unit_price"]), q["supplier_id"])):
+            rows.append({"product_id": pid, "product_name": products[pid]["name"], "supplier_id": q["supplier_id"],
+                         "supplier_name": suppliers.get(q["supplier_id"], q["supplier_id"]),
+                         "unit_price": q["unit_price"], "lead_days": q["lead_days"], "moq": q["moq"],
+                         "min_order_cost": float(money(q["unit_price"]) * q["moq"]),
+                         "lowest_unit_price": q is cheapest, "fastest": q is fastest})
+    return {"product_ids": pids, "deadline_days": deadline_days, "rows": rows, "missing_quotes": missing,
+            "currency": data["currency"], "simulated": True, "data_sha256": data.get("data_sha256"),
+            "notice": "單價含稅與運費；比較時也要看最低訂購量與交期。沒有報價的商品不提供價格。"}

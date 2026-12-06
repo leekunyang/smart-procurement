@@ -9,26 +9,11 @@ from llm import build_input, call_model
 from storage import save_run
 from mcp_client import call_tool
 from options import restock_options, option_answer
+from lexicon import ALIASES, CATEGORIES, chinese_number
 
 SUGGESTIONS = ["A4 紙還有多少庫存？", "哪些商品需要補貨？", "比較便利貼的供應商報價",
                "幫我把黑色原子筆跟 A4 影印紙補滿"]
 SCOPE = "這個問題不在系統服務範圍內。目前我可以協助查詢商品庫存、找出待補貨商品、比較供應商報價，以及提出補貨建議。"
-ALIASES = {
-    "P001": ["a4", "影印紙", "paper"], "P002": ["黑色原子筆", "黑筆", "black pen"],
-    "P003": ["藍色原子筆", "藍筆", "blue pen"], "P004": ["便利貼", "sticky note"],
-    "P005": ["文件夾", "資料夾", "folder"], "P006": ["訂書機", "stapler"],
-    "P007": ["膠帶", "tape"], "P008": ["筆記本", "notebook"],
-    "P009": ["白板筆", "marker"], "P010": ["長尾夾", "binder clip"],
-    "P011": ["標籤紙", "label sheet"], "P012": ["信封", "envelope"],
-}
-CATEGORIES = {
-    "紙類": ["P001", "P004", "P008", "P011", "P012"],
-    "書寫用品": ["P002", "P003", "P009"],
-    "筆類": ["P002", "P003", "P009"],
-    "收納用品": ["P005", "P010"],
-    "裝訂用品": ["P006", "P010"],
-    "所有文具": list(ALIASES),
-}
 CHAT_PROMPT = """You are Stockwise, a stationery inventory and procurement assistant.
 The user types freely; infer the intent and constraints from their words and conversation.
 Use conversation_state and recent history to resolve follow-ups such as "那報價呢", "幫我補滿",
@@ -62,31 +47,6 @@ subtotal and delivery days; state total and unmet needs in answer. If infeasible
 Reply in Traditional Chinese unless the user requests English. Do not expose JSON or implementation details
 in the answer text. This is System 1; do not claim that your answer has been verified.
 """
-
-
-def chinese_number(text):
-    text = text.replace(",", "").replace("兩", "二").replace("两", "二")
-    if re.fullmatch(r"\d+(?:\.\d+)?", text):
-        return float(text)
-    if re.fullmatch(r"\d+(?:\.\d+)?萬", text):
-        return float(text[:-1]) * 10000
-    digits = dict(zip("零一二三四五六七八九", range(10)))
-    units = {"十": 10, "百": 100, "千": 1000, "萬": 10000}
-    total, section, number = 0, 0, 0
-    for char in text:
-        if char in digits:
-            number = digits[char]
-        elif char in units:
-            unit = units[char]
-            if unit == 10000:
-                total += (section + number or 1) * unit
-                section = 0
-            else:
-                section += (number or 1) * unit
-            number = 0
-        else:
-            return None
-    return total + section + number if text else None
 
 
 def latest_context(history):
