@@ -142,6 +142,7 @@ if HIDE_EXPERIMENT_TABS:
     st.markdown(
         """
         <style>
+        div[data-testid="stTabs"] [role="tablist"] > div[data-testid="stTab"]:nth-child(4),
         div[data-testid="stTabs"] [role="tablist"] > div[data-testid="stTab"]:nth-child(5),
         div[data-testid="stTabs"] [role="tablist"] > div[data-testid="stTab"]:nth-child(6) {
             display: none;
