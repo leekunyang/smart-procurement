@@ -19,7 +19,8 @@ class UITests(unittest.TestCase):
             app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
             self.assertEqual(len(app.exception), 0)
             self.assertEqual(app.tabs[0].label, "Chain / 連鎖總覽")
-            self.assertEqual(app.tabs[1].label, "Multi-agent review / 多代理審核")
+            self.assertEqual(app.tabs[3].label, "Test bench / 測試台")
+            self.assertEqual(app.tabs[4].label, "Multi-agent review / 多代理審核")
             app.selectbox(key="chain_scope").select("B001").run()
             app.multiselect(key="chain_plan_products").set_value(["P001"])
             app.text_input(key="chain_budget").set_value("1000")
@@ -72,7 +73,8 @@ class UITests(unittest.TestCase):
     def test_review_module_reviews_any_draft_and_keeps_history(self):
         with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {"PROCUREMENT_LOG_DB": str(Path(temp) / "review.sqlite"), "PROCUREMENT_MODE": "offline_demo"}):
             app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
-            self.assertEqual(app.tabs[1].label, "Multi-agent review / 多代理審核")
+            self.assertEqual(app.tabs[3].label, "Test bench / 測試台")
+            self.assertEqual(app.tabs[4].label, "Multi-agent review / 多代理審核")
             self.assertEqual(len(app.exception), 0)
 
             # Recorded System 1 error: replayed, sent back once, corrected and verified.

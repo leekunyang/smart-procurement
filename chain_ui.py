@@ -1,5 +1,6 @@
 """Chain operations workspace: System 2 multi-agent assistant backed by read-only MCP tools."""
 import csv
+import html
 import io
 import json
 
@@ -147,11 +148,18 @@ def show_table(rows, lang="zh", data=None):
 
 
 def show_plan(result, lang="zh", data=None):
-    cols = st.columns(4)
-    cols[0].metric(T(lang, "metric_total"), f"NT${result['purchase_total']:,.2f}")
-    cols[1].metric(T(lang, "metric_transfers"), len(result["transfers"]))
-    cols[2].metric(T(lang, "metric_purchases"), len(result["purchases"]))
-    cols[3].metric(T(lang, "metric_unmet"), len(result["unmet_needs"]))
+    total = html.escape(f"NT${result['purchase_total']:,.2f}")
+    st.markdown(f"**{html.escape(T(lang, 'metric_total'))}**")
+    st.markdown(
+        f'<div title="{total}" style="box-sizing:border-box;width:100%;white-space:nowrap;'
+        f'overflow-x:auto;overflow-y:hidden;font-size:clamp(1.125rem,2.5vw,2rem);'
+        f'line-height:1.4;font-weight:600;font-variant-numeric:tabular-nums">{total}</div>',
+        unsafe_allow_html=True,
+    )
+    cols = st.columns(3)
+    cols[0].metric(T(lang, "metric_transfers"), len(result["transfers"]))
+    cols[1].metric(T(lang, "metric_purchases"), len(result["purchases"]))
+    cols[2].metric(T(lang, "metric_unmet"), len(result["unmet_needs"]))
     for title, field in T(lang, "sections"):
         st.markdown(f"**{title}**")
         if result[field]:

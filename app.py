@@ -133,9 +133,23 @@ st.write("查詢分店庫存、比較報價、規劃跨店調貨與連鎖採購�
 # One language switch for the chain and review tabs; the other tabs are labelled in both languages.
 lang = "en" if st.radio("Language / 語言", ["中文", "English"], horizontal=True, key="chain_lang") == "English" else "zh"
 
-chain_tab, review_tab, planner, inventory, bench, logs = st.tabs([
-    "Chain / 連鎖總覽", "Multi-agent review / 多代理審核", "Assistant / 單店展示", "Catalog / 庫存與報價",
-    "Test bench / 測試台", "Verification log / 驗證紀錄"])
+chain_tab, planner, inventory, bench, review_tab, logs = st.tabs([
+    "Chain / 連鎖總覽", "Assistant / 單店展示", "Catalog / 庫存與報價", "Test bench / 測試台",
+    "Multi-agent review / 多代理審核", "Verification log / 驗證紀錄"])
+
+HIDE_EXPERIMENT_TABS = True
+if HIDE_EXPERIMENT_TABS:
+    st.markdown(
+        """
+        <style>
+        div[data-testid="stTabs"] [role="tablist"] > div[data-testid="stTab"]:nth-child(5),
+        div[data-testid="stTabs"] [role="tablist"] > div[data-testid="stTab"]:nth-child(6) {
+            display: none;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
 
 with chain_tab:
     render_chain(mode, model, api_key, lang)

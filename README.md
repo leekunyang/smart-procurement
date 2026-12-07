@@ -100,8 +100,9 @@ System 2 新增 `pipeline.py`（流程控制）、`agents.py`（規劃／審核 
 
 ## 快速啟動
 
-已建立虛擬環境的電腦：Mac 雙擊 [start.command](./start.command)，Windows 雙擊 [start.bat](./start.bat)
-（會自動開啟瀏覽器；關閉黑色視窗即停止），或在終端機執行：
+Mac 雙擊 [start.command](./start.command)，Windows 雙擊 [start.bat](./start.bat)
+（Windows 首次啟動會建立虛擬環境並安裝缺少的套件；會自動開啟瀏覽器，關閉黑色視窗即可停止），
+或在終端機執行：
 
 ```bash
 cd smart-procurement
