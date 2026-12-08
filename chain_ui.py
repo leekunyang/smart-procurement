@@ -3,6 +3,8 @@ import csv
 import html
 import io
 import json
+from datetime import datetime
+from uuid import uuid4
 
 import streamlit as st
 
@@ -24,19 +26,24 @@ TEXT = {
         "ask": "詢問連鎖助理", "ask_hint": "例如：比較台北所有分店與台中所有分店的 A4 紙庫存／預算五千元、三天內，幫 B001 補滿 A4 紙／改一百元",
         "input": "輸入連鎖營運問題", "send": "詢問連鎖助理", "state": "目前需求（追問只會修改你提到的欄位）",
         "no_state": "尚無需求。送出第一個問題後，系統會在這裡保存結構化條件。", "new_req": "開始新需求",
-        "clear": "清除目前對話", "download": "下載對話與完整審核紀錄 JSON", "working": "System 2 處理中…",
+        "new_req_hint": "保留畫面上的舊對話，但不會再把它們提供給模型作為上下文。",
+        "new_chat": "開始新對話", "history": "營運助理歷史紀錄", "delete_chat": "刪除",
+        "download": "下載對話與完整審核紀錄 JSON", "working": "System 2 處理中…",
         "done": "完成", "understood": "系統理解的需求", "draft_only": "規劃 Agent 的理解（未執行）",
         "changed": "本輪變更", "field": "欄位", "value": "內容", "process": "Agent 協作過程（每一步都保留原始輸出）",
         "before_after": "審核前後對照", "initial": "規劃 Agent 初稿", "final": "修正後（已執行）",
         "options": "請選擇：", "s1_caption": "System 1 對照：單次模型路由，沒有審核或修正。",
         "filter": "分店庫存明細與篩選", "filter_products": "查詢商品（空白為全部）", "low_only": "只看低於安全庫存",
-        "download_inv": "下載篩選庫存 JSON", "form": "調貨與採購規劃（表單，免呼叫模型）",
-        "form_caption": "需求範圍使用上方分店選擇；其他分店可提供超過目標庫存的餘量。留白預算代表無上限。",
+        "download_inv": "下載篩選庫存 JSON", "form": "獨立調貨與採購規劃",
+        "form_caption": "此表單直接由 MCP 計算，不會影響上方「詢問連鎖助理」的對話或回答。需求範圍使用上方分店選擇；其他分店可提供超過目標庫存的餘量。留白預算代表無上限。",
         "plan_products": "規劃商品（空白為全部）", "budget": "全案採購預算（元）", "budget_ph": "例如 5000，或留白",
         "days": "到貨期限（天）", "fill": "將所選商品補至目標庫存（含未低於安全庫存的商品）",
         "transfers": "優先使用跨店餘量調貨", "compare": "並排比較「允許調貨」與「僅採購」",
         "generate": "產生連鎖補貨建議", "plan_info": "下方結果保留產生當下的條件；更改範圍或表單後，請重新產生建議。",
         "download_plan": "下載建議 JSON", "download_csv": "下載調貨與採購明細 CSV",
+        "plan_verification_failed": "驗證未通過的方案不會作為建議或提供下載，僅保留於診斷區。",
+        "unverified_candidate": "驗證失敗候選方案（僅供診斷，不可作為建議）",
+        "verified_download_note": "下載內容僅包含驗證通過的方案。",
         "with_transfers": "允許調貨", "purchase_only": "僅採購（不調貨）",
         "verified": "結果驗證", "checks_passed": "項檢查通過", "metric_total": "預估採購金額",
         "metric_transfers": "調貨筆數", "metric_purchases": "採購筆數", "metric_unmet": "未補足筆數",
@@ -58,19 +65,24 @@ TEXT = {
         "ask": "Ask the chain assistant", "ask_hint": "e.g. Compare A4 paper stock in all Taipei and Taichung branches / Budget NT$5,000, within 3 days, top up A4 paper at B001 / change the budget to 100",
         "input": "Your question", "send": "Ask", "state": "Current requirement (a follow-up only changes the fields you mention)",
         "no_state": "No requirement yet. After your first question the structured conditions are kept here.", "new_req": "Start a new requirement",
-        "clear": "Clear this conversation", "download": "Download conversation and full review log (JSON)", "working": "System 2 is working…",
+        "new_req_hint": "Keeps earlier messages visible but excludes them from the model context.",
+        "new_chat": "New chat", "history": "Operations assistant history", "delete_chat": "Delete",
+        "download": "Download conversation and full review log (JSON)", "working": "System 2 is working…",
         "done": "Done", "understood": "Requirement understood by the system", "draft_only": "Planner's reading (not executed)",
         "changed": "Changed this turn", "field": "Field", "value": "Value", "process": "Agent collaboration (every raw output is kept)",
         "before_after": "Before and after review", "initial": "Planner's first draft", "final": "After correction (executed)",
         "options": "Please choose:", "s1_caption": "System 1 baseline: one routing call, no review or correction.",
         "filter": "Branch stock detail and filters", "filter_products": "Products (empty = all)", "low_only": "Below safety stock only",
-        "download_inv": "Download filtered stock (JSON)", "form": "Transfer and purchase planning (form, no model call)",
-        "form_caption": "Uses the branch scope above; other branches can give stock above their target. Empty budget = no cap.",
+        "download_inv": "Download filtered stock (JSON)", "form": "Independent transfer and purchase planning",
+        "form_caption": "This form calculates directly with MCP and does not affect the conversation or answers in “Ask the chain assistant.” Uses the branch scope above; other branches can give stock above their target. Empty budget = no cap.",
         "plan_products": "Products to plan (empty = all)", "budget": "Shared purchase budget (TWD)", "budget_ph": "e.g. 5000, or empty",
         "days": "Delivery deadline (days)", "fill": "Top up the selected products to target stock",
         "transfers": "Use surplus from other branches first", "compare": "Compare “transfers allowed” with “purchase only” side by side",
         "generate": "Generate chain restock plan", "plan_info": "Results keep the conditions used; regenerate after changing the scope or form.",
         "download_plan": "Download plan (JSON)", "download_csv": "Download transfer and purchase lines (CSV)",
+        "plan_verification_failed": "Plans that fail verification are not recommendations or downloadable; they are kept only for diagnostics.",
+        "unverified_candidate": "Unverified candidate (diagnostic only; not a recommendation)",
+        "verified_download_note": "Downloads include only verified plans.",
         "with_transfers": "Transfers allowed", "purchase_only": "Purchase only (no transfers)",
         "verified": "Result check", "checks_passed": "checks passed", "metric_total": "Estimated purchase total",
         "metric_transfers": "Transfers", "metric_purchases": "Purchase lines", "metric_unmet": "Unmet needs",
@@ -320,9 +332,69 @@ def render_s1(record, lang):
 
 
 def _choose(record, option):
+    thread_id = st.session_state["chain_active_thread"]
+    thread = next((item for item in st.session_state.get("chain_threads", []) if item["id"] == thread_id), None)
+    if thread:
+        scope = option["requirement"].get("branch_ids")
+        thread["effective_scope"] = scope
+        thread["effective_scope_active"] = True
+        thread["title"] = _thread_title(scope, datetime.fromisoformat(thread["created_at"]))
+        if scope is None:
+            thread["scope"] = "all"
+            st.session_state["chain_scope"] = "all"
+        elif len(scope) == 1:
+            thread["scope"] = scope[0]
+            st.session_state["chain_scope"] = scope[0]
     st.session_state["chain_pending_choice"] = {"text": record["request"]["text"], "option": option,
                                                 "ui_scope": record["request"].get("ui_branch_scope"),
-                                                "previous": record["request"].get("previous_requirement")}
+                                                "previous": record["request"].get("previous_requirement"),
+                                                "thread_id": thread_id}
+
+
+def _thread_title(scope, created):
+    english = st.session_state.get("chain_lang") == "English"
+    if scope is None:
+        scope_label = "All 10 branches" if english else "全部 10 家分店"
+    elif isinstance(scope, list):
+        scope_label = "+".join(scope)
+    else:
+        scope_label = scope
+    return f"{scope_label} {created.year}/{created.month}/{created.day} {created.hour:02}:{created.minute:02}"
+
+
+def _new_chain_thread(scope, flow):
+    created = datetime.now().astimezone()
+    thread = {"id": uuid4().hex, "scope": scope, "flow": flow, "created_at": created.isoformat(timespec="minutes"),
+              "title": _thread_title(None if scope == "all" else [scope], created),
+              "history": [], "state": None, "context_start": 0,
+              "effective_scope": None, "effective_scope_active": False}
+    st.session_state.setdefault("chain_threads", []).append(thread)
+    st.session_state["chain_active_thread"] = thread["id"]
+    return thread
+
+
+def _activate_chain_thread(thread_id):
+    thread = next((item for item in st.session_state.get("chain_threads", []) if item["id"] == thread_id), None)
+    if thread:
+        st.session_state["chain_active_thread"] = thread_id
+        st.session_state["chain_scope"] = thread["scope"]
+        st.session_state["chain_flow"] = thread["flow"]
+
+
+def _delete_chain_thread(thread_id):
+    threads = st.session_state.get("chain_threads", [])
+    st.session_state["chain_threads"] = [item for item in threads if item["id"] != thread_id]
+    if st.session_state.get("chain_active_thread") == thread_id:
+        remaining = st.session_state["chain_threads"]
+        if remaining:
+            _activate_chain_thread(remaining[-1]["id"])
+        else:
+            _new_chain_thread(st.session_state.get("chain_scope", "all"),
+                              st.session_state.get("chain_flow", "system2"))
+
+
+def _start_chain_thread(scope, flow):
+    _new_chain_thread(scope, flow)
 
 
 def _history_turns(history):
@@ -362,25 +434,47 @@ def render_chain(mode, model, api_key, lang="zh"):
     show_table(stats["branches"], lang, data)
     st.caption(T(lang, "notice"))
 
+    threads = st.session_state.setdefault("chain_threads", [])
+    if not threads:
+        _new_chain_thread("all", "system2")
+        threads = st.session_state["chain_threads"]
+    st.sidebar.subheader(T(lang, "history"))
+    for thread in reversed(threads):
+        thread_cols = st.sidebar.columns([4, 1])
+        thread_cols[0].button(thread["title"], key=f"chain_thread_{thread['id']}",
+                              type="primary" if thread["id"] == st.session_state.get("chain_active_thread") else "secondary",
+                              on_click=_activate_chain_thread, args=(thread["id"],), use_container_width=True)
+        thread_cols[1].button("×", key=f"delete_chain_thread_{thread['id']}",
+                              help=T(lang, "delete_chat"), on_click=_delete_chain_thread, args=(thread["id"],))
+
     scope = st.selectbox(T(lang, "scope"), ["all", *branches],
                          format_func=lambda b: T(lang, "all") if b == "all" else f"{b} · {branches[b]}", key="chain_scope")
     bids = None if scope == "all" else [scope]
     flow = st.radio(T(lang, "flow"), ["system2", "system1"], format_func=lambda f: T(lang, "s2" if f == "system2" else "s1"),
                     horizontal=True, key="chain_flow")
-    key = f"{flow}:{scope}"
-    histories = st.session_state.setdefault("chain_histories", {})
-    states = st.session_state.setdefault("chain_states", {})
-    history = histories.setdefault(key, [])
+    thread = next((item for item in st.session_state["chain_threads"]
+                   if item["id"] == st.session_state.get("chain_active_thread")), None)
+    if thread is None or thread["scope"] != scope or thread["flow"] != flow:
+        thread = _new_chain_thread(scope, flow)
+    thread.setdefault("context_start", 0)
+    thread.setdefault("effective_scope", None)
+    thread.setdefault("effective_scope_active", False)
+    if thread["effective_scope_active"] and thread["effective_scope"] != bids:
+        selected_scope = thread["effective_scope"]
+        effective_label = T(lang, "all") if selected_scope is None else ", ".join(selected_scope)
+        st.caption(("本對話已確認營運範圍：" if lang == "zh" else "Confirmed scope for this chat: ")
+                   + effective_label)
+    history = thread["history"]
 
     pending = st.session_state.pop("chain_pending_choice", None)
-    if pending and flow == "system2":
+    if pending and pending.get("thread_id") == thread["id"] and flow == "system2":
         try:
             record = run_with_progress(lang, text=pending["text"], mode=mode, model=model, api_key=api_key,
                                         ui_scope=pending["ui_scope"], previous=pending["previous"],
                                         choice={"requirement": pending["option"]["requirement"], "option_id": pending["option"]["id"]})
             history.append(record)
             if record["status"] in OK_STATUSES:
-                states[key] = record["requirement_final"]
+                thread["state"] = record["requirement_final"]
         except (ValueError, OSError) as exc:
             st.error(str(exc))
 
@@ -389,10 +483,14 @@ def render_chain(mode, model, api_key, lang="zh"):
     if flow == "system2":
         with st.container(border=True):
             st.markdown(f"**{T(lang, 'state')}**")
-            if states.get(key):
-                st.dataframe(requirement_rows(states[key], data, lang), hide_index=True, width="stretch")
-                if st.button(T(lang, "new_req"), key="chain_new_requirement"):
-                    states[key] = None
+            if thread["state"]:
+                st.dataframe(requirement_rows(thread["state"], data, lang), hide_index=True, width="stretch")
+                if st.button(T(lang, "new_req"), key=f"chain_new_requirement_{thread['id']}",
+                             help=T(lang, "new_req_hint")):
+                    thread["state"] = None
+                    thread["context_start"] = len(history)
+                    thread["effective_scope"] = None
+                    thread["effective_scope_active"] = False
                     st.rerun()
             else:
                 st.caption(T(lang, "no_state"))
@@ -402,7 +500,7 @@ def render_chain(mode, model, api_key, lang="zh"):
         with st.chat_message("assistant"):
             if record.get("case_id") == "CHAIN_S2":
                 latest = index == len(history) - 1
-                render_s2(record, lang, key=f"chain_opt_{index}", on_choice=_choose if latest else None)
+                render_s2(record, lang, key=f"chain_opt_{thread['id']}_{index}", on_choice=_choose if latest else None)
             else:
                 render_s1(record, lang)
     with st.form("chain_chat_form", clear_on_submit=True):
@@ -416,10 +514,12 @@ def render_chain(mode, model, api_key, lang="zh"):
         else:
             try:
                 if flow == "system2":
-                    record = run_with_progress(lang, text=question, mode=mode, model=model, api_key=api_key, ui_scope=bids,
-                                                previous=states.get(key), history=_history_turns(history))
+                    effective_scope = thread["effective_scope"] if thread["effective_scope_active"] else bids
+                    record = run_with_progress(lang, text=question, mode=mode, model=model, api_key=api_key,
+                                                ui_scope=effective_scope, previous=thread["state"],
+                                                history=_history_turns(history[thread["context_start"]:]))
                     if record["status"] in OK_STATUSES:
-                        states[key] = record["requirement_final"]
+                        thread["state"] = record["requirement_final"]
                 else:
                     with st.spinner("…"):
                         turns = [{"user": r["request"]["text"], "tool": r.get("resolved_tool"),
@@ -432,10 +532,9 @@ def render_chain(mode, model, api_key, lang="zh"):
     if history:
         st.download_button(T(lang, "download"), json.dumps(history, ensure_ascii=False, indent=2),
                            file_name=f"chain-{flow}-{scope}.json", mime="application/json")
-        if st.button(T(lang, "clear"), key="clear_chain_chat"):
-            histories[key] = []
-            states[key] = None
-            st.rerun()
+    if st.button(T(lang, "new_chat"), key=f"new_chain_chat_{thread['id']}"):
+        _start_chain_thread(scope, flow)
+        st.rerun()
 
     if flow == "system2":
         st.caption("🛡️ " + T(lang, "see_review"))
@@ -516,20 +615,31 @@ def render_plan_form(lang, data, bids, products):
                    + f" · {first['request']['deadline_days']} " + ("天" if lang == "zh" else "days") + " · "
                    + (f"NT${first['request']['budget']:,.2f}" if first["request"]["budget"] is not None
                       else ("無預算上限" if lang == "zh" else "no budget cap")))
+        verified = [item for item in plan["plans"] if item["verification"]["verdict"] == "pass"]
+        unverified = [item for item in plan["plans"] if item["verification"]["verdict"] != "pass"]
+        if unverified:
+            st.warning(T(lang, "plan_verification_failed"))
         columns = st.columns(len(plan["plans"])) if len(plan["plans"]) > 1 else [st.container()]
         labelled = []
         for column, item in zip(columns, plan["plans"]):
             label = T(lang, "with_transfers" if item["request"]["allow_transfers"] else "purchase_only")
-            labelled.append((label, item["result"]))
             with column:
                 if len(plan["plans"]) > 1:
                     st.markdown(f"#### {label}")
                 if item["verification"]["verdict"] == "pass":
                     st.success(checks_summary(item["verification"], lang))
+                    show_plan(item["result"], lang, data)
                 else:
                     st.error(checks_summary(item["verification"], lang))
-                show_plan(item["result"], lang, data)
-        a, b = st.columns(2)
-        a.download_button(T(lang, "download_plan"), json.dumps(plan, ensure_ascii=False, indent=2),
-                          file_name="chain-restock-plan.json", mime="application/json")
-        b.download_button(T(lang, "download_csv"), plan_csv(labelled), file_name="chain-restock-plan.csv", mime="text/csv")
+                    with st.expander(T(lang, "unverified_candidate")):
+                        show_plan(item["result"], lang, data)
+            if item["verification"]["verdict"] == "pass":
+                labelled.append((label, item["result"]))
+        if verified:
+            st.caption(T(lang, "verified_download_note"))
+            verified_plan = {**plan, "plans": verified}
+            a, b = st.columns(2)
+            a.download_button(T(lang, "download_plan"), json.dumps(verified_plan, ensure_ascii=False, indent=2),
+                              file_name="chain-restock-plan.json", mime="application/json")
+            b.download_button(T(lang, "download_csv"), plan_csv(labelled),
+                              file_name="chain-restock-plan.csv", mime="text/csv")

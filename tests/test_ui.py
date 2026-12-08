@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 from streamlit.testing.v1 import AppTest
 from core import ROOT
+from mcp_client import MCPSession
 from storage import list_runs
 
 class UITests(unittest.TestCase):
@@ -58,6 +59,23 @@ class UITests(unittest.TestCase):
             record = list_runs()[0]
             self.assertEqual(record["status"], "confirmed")
             self.assertEqual(record["requirement_final"]["branch_ids"], ["B006"])
+            self.assertEqual(app.selectbox(key="chain_scope").value, "B006")
+
+            # The confirmed branch remains the effective scope for follow-ups.
+            app.text_area(key="chain_question").set_value("那幫我補滿")
+            next(b for b in app.button if b.label == "詢問連鎖助理").click().run()
+            followup = list_runs()[0]
+            self.assertEqual(followup["request"]["ui_branch_scope"], ["B006"])
+            self.assertEqual(followup["requirement_final"]["branch_ids"], ["B006"])
+
+            # Starting a new requirement keeps the visible transcript but cuts model context.
+            thread_id = app.session_state["chain_active_thread"]
+            app.button(key=f"chain_new_requirement_{thread_id}").click().run()
+            app.text_area(key="chain_question").set_value("改一百元")
+            next(b for b in app.button if b.label == "詢問連鎖助理").click().run()
+            fresh = list_runs()[0]
+            self.assertIsNone(fresh["request"]["previous_requirement"])
+            self.assertEqual(fresh["request"]["history"], [])
 
             # System 1 stays available as the comparison baseline, with its own history.
             app.radio(key="chain_flow").set_value("system1").run()
@@ -67,8 +85,52 @@ class UITests(unittest.TestCase):
             record = list_runs()[0]
             self.assertEqual(record["case_id"], "CHAIN_CHAT")
             self.assertEqual(record["resolved_tool"], "get_branch_inventory")
+            system1_b001 = app.session_state["chain_active_thread"]
             app.selectbox(key="chain_scope").select("B002").run()
-            self.assertEqual(app.session_state["chain_histories"]["system1:B002"], [])
+            active = next(t for t in app.session_state["chain_threads"]
+                          if t["id"] == app.session_state["chain_active_thread"])
+            self.assertEqual((active["scope"], active["flow"], active["history"]), ("B002", "system1", []))
+            self.assertNotEqual(system1_b001, active["id"])
+            self.assertRegex(active["title"], r"^B002 \d{4}/\d{1,2}/\d{1,2} \d{2}:\d{2}$")
+
+            # Reopening a history item restores its independent conversation; deleting it removes only that thread.
+            confirmed_system2 = next(t for t in app.session_state["chain_threads"]
+                                     if t["scope"] == "B006" and t["flow"] == "system2")
+            app.sidebar.button(key=f"chain_thread_{confirmed_system2['id']}").click().run()
+            restored = next(t for t in app.session_state["chain_threads"]
+                            if t["id"] == app.session_state["chain_active_thread"])
+            self.assertEqual(restored["id"], confirmed_system2["id"])
+            self.assertEqual(len(restored["history"]), 5)
+            app.sidebar.button(key=f"delete_chain_thread_{restored['id']}").click().run()
+            self.assertFalse(any(t["id"] == restored["id"] for t in app.session_state["chain_threads"]))
+            self.assertEqual(len(app.exception), 0)
+            self.assertTrue(any("不會影響上方「詢問連鎖助理」" in c.value for c in app.caption))
+
+    def test_failed_plan_verification_is_diagnostic_only(self):
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {"PROCUREMENT_LOG_DB": str(Path(temp) / "failed-plan.sqlite"), "PROCUREMENT_MODE": "offline_demo"}):
+            app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
+            app.selectbox(key="chain_scope").select("B001").run()
+            app.multiselect(key="chain_plan_products").set_value(["P001"])
+
+            original_call = MCPSession.call
+
+            def fail_verification(session, tool, args=None):
+                result, trace = original_call(session, tool, args)
+                if tool == "verify_chain_result":
+                    checks = [dict(check) for check in result["checks"]]
+                    checks[0]["ok"] = False
+                    result = {**result, "verdict": "fail", "checks": checks, "failed": [checks[0]]}
+                return result, trace
+
+            with patch.object(MCPSession, "call", new=fail_verification):
+                next(button for button in app.button if button.label == "產生連鎖補貨建議").click().run()
+
+            self.assertEqual(len(app.exception), 0)
+            self.assertEqual(app.session_state["chain_plan"]["plans"][0]["verification"]["verdict"], "fail")
+            self.assertTrue(any("驗證未通過的方案不會作為建議" in warning.value for warning in app.warning))
+            self.assertTrue(any("驗證失敗候選方案" in expander.label for expander in app.expander))
+            self.assertFalse(any(button.label == "下載建議 JSON" for button in app.button))
+            self.assertFalse(any(button.label == "下載調貨與採購明細 CSV" for button in app.button))
 
     def test_review_module_reviews_any_draft_and_keeps_history(self):
         with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {"PROCUREMENT_LOG_DB": str(Path(temp) / "review.sqlite"), "PROCUREMENT_MODE": "offline_demo"}):
@@ -138,7 +200,7 @@ class UITests(unittest.TestCase):
             app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
             self.assertEqual(len(app.exception), 0)
             self.assertEqual(len(app.number_input), 0)
-            self.assertEqual(len(app.sidebar), 0)
+            self.assertGreaterEqual(len(app.sidebar.button), 1)
             self.assertFalse(any("使用說明" in tab.label for tab in app.tabs))
             self.assertFalse(any("API key" in field.label for field in app.text_input))
             app.button(key="suggestion_0").click().run()
